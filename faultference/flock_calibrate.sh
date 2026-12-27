@@ -2,7 +2,6 @@ nfails=1
 nthreads=8
 maxiter=30
 
-make -s clean; make -s -j8
 seqnum=$(date +%Y-%m-%d-%H-%M-%S)
 
 topodir=topologies
