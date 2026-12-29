@@ -462,7 +462,7 @@ def _plot_inference_steps(data: Dict[str, Any], outdir: str) -> None:
         ("RRG-K20", "Jellyfish 6K"),
         ("B4", "B4"),
         ("Kdl", "Kdl"),
-        ("UsCarrier", "UsCar."),
+        ("UsCarrier", "UsCarrier"),
         ("ASN2k", "ASN2k"),
         ("campus", "Campus"),
     ]
