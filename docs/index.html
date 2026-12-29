@@ -6,14 +6,14 @@
   <title>FIVES: Fault Inference via Equivalence Separation</title>
   <meta name="description" content="FIVES finds a silently faulty switch among indistinguishable switches through a short series of temporary tests and changes, each chosen to rule out many suspects with little effect on live traffic.">
   <link rel="icon" type="image/svg+xml" href="assets/fives_icon.svg">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
 <header class="hero">
   <div class="hero-inner">
     <div class="title-row">
-      <img src="assets/fives_icon.svg" alt="FIVES icon" class="title-icon">
+      <img src="assets/fives_icon.svg" alt="FIVES icon" class="title-icon" width="48" height="48">
       <h1>FIVES: Fault Inference via Equivalence Separation</h1>
     </div>
     <p class="deck">
@@ -43,7 +43,7 @@
     <div class="wide">
       <figure>
         <div class="fig-frame flush">
-          <img src="assets/figures/fig_equivalence.svg" alt="Clos topology where core switches C1 through C6 form an equivalence class with C3 as a hidden black hole">
+          <img src="assets/figures/fig_equivalence.svg?v=2" alt="Clos topology where core switches C1 through C6 form an equivalence class with C3 as a hidden black hole">
         </div>
         <figcaption>
           Core switch C3 silently drops packets, so connections through C3 (red) fail while those through C6 (green) succeed. Since the end hosts cannot see which core switch a connection crosses, a fault at any of C1 to C6 (dashed box) would look the same to them.
@@ -75,7 +75,7 @@
     <div class="wide">
       <figure>
         <div class="fig-frame flush">
-          <img src="assets/figures/fig_architecture.svg" alt="FIVES architecture showing inputs, inference system, sequence generator, perturbation menu, and isolated faulty device">
+          <img src="assets/figures/fig_architecture.svg?v=2" alt="FIVES architecture showing inputs, inference system, sequence generator, perturbation menu, and isolated faulty device">
         </div>
         <figcaption>
           The inference system updates the suspect set <em>D</em> from the telemetry of all rounds so far. The sequence generator then chooses the next perturbation from the operator's menu, until the faulty switch is found.
