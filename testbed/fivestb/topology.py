@@ -177,7 +177,7 @@ class TestbedTopology:
         return {v: i for i, v in enumerate(self.vrfs)}
 
     def write_fives_edgelist(self, path: str) -> None:
-        """Integer edgelist in the fives / faultference format (`u v` links, `host->rack` lines)."""
+        """Integer edgelist in the fives format (`u v` links, `host->rack` lines)."""
         ids = self.node_ids()
         lines = [f"{ids[l.vrf_a]} {ids[l.vrf_b]}" for l in self.links]
         lines += [f"{10000 + i}->{ids[h.vrf]}" for i, h in enumerate(self.hosts)]

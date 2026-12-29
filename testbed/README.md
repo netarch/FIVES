@@ -82,7 +82,7 @@ and touches nothing (needs `networkx`, `numpy`, `scipy`, `matplotlib`; host tool
 `traceroute`, `tshark`).
 
 ```bash
-cd ~/faultference/testbed
+cd testbed
 T=topologies/fattree_k8_pruned.json
 
 # 1. Generate topology JSON, EOS configs, and configs/fattree_k8_pruned/wiring.txt

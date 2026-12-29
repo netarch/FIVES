@@ -1,4 +1,4 @@
-"""Uniform Python trace-based localization & micro-change planning (replaces legacy C++ faultference/).
+"""Uniform Python trace-based localization & micro-change planning (replaces legacy C++ estimators).
 
 Provides drop-in parity with `estimator_agg` and `flock_calibrate` while following the uniform
 `fives/` package template:

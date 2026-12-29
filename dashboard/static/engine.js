@@ -1,4 +1,4 @@
-// Inspector Switch · Pure Client-Side FaultFerence / FIVES / Flock / Set Engine
+// Inspector Switch · Pure Client-Side FIVES / Flock / Set Engine
 // Zero external dependencies, zero backend required (100% static GitHub Pages compatible).
 "use strict";
 

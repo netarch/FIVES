@@ -1,4 +1,4 @@
-"""Lightweight stdlib HTTP server for the FaultFerence 2D Detective game.
+"""Lightweight stdlib HTTP server for the FIVES 2D Detective game.
 
 Usage (from repo root):
     .venv/bin/python dashboard/server.py --port 8050
@@ -174,12 +174,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="FaultFerence 2D Detective game server")
+    ap = argparse.ArgumentParser(description="FIVES 2D Detective game server")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8050)
     args = ap.parse_args()
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f"FaultFerence 2D Detective running on http://{args.host}:{args.port}", flush=True)
+    print(f"FIVES 2D Detective running on http://{args.host}:{args.port}", flush=True)
     srv.serve_forever()
 
 

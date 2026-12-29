@@ -27,8 +27,8 @@ from fives import (
     run_episode,
 )
 
-REPO_ROOT = "/usr/local/google/home/rahulbothra/faultference"
-TOPO_DIR = os.path.join(REPO_ROOT, "faultference", "topologies")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TOPO_DIR = os.path.join(REPO_ROOT, "topologies")
 
 
 def _pick_inter_pod_pair_and_core(net, rng: np.random.Generator):
@@ -348,9 +348,9 @@ def test_microservices_generality():
     assert all(not a.startswith("Reset") for a in actions_taken)
 
 
-def test_cpp_estimator_binary_smoke():
-    est_bin = os.path.join(REPO_ROOT, "faultference", "estimator_agg")
-    assert os.path.exists(est_bin), "C++ estimator_agg binary missing"
+def test_trace_localization_entrypoints_smoke():
+    from fives.trace_localization import main_estimator_agg, main_flock_calibrate
+    assert callable(main_estimator_agg) and callable(main_flock_calibrate)
 
 
 def test_parallel_and_multifault_extensions():
@@ -389,7 +389,7 @@ if __name__ == "__main__":
     test_intermittent_and_multiflow()
     test_prod_campus_structured_constraints()
     test_microservices_generality()
-    test_cpp_estimator_binary_smoke()
+    test_trace_localization_entrypoints_smoke()
     test_parallel_and_multifault_extensions()
     print("\nALL FIVES VERIFICATION TESTS PASSED!")
 

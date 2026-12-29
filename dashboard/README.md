@@ -7,7 +7,7 @@ Runs **100% client-side in pure static HTML/CSS/JS** (`dashboard/static/`) with 
 
 Copy the contents of `dashboard/static/` (`index.html`, `style.css`, `sprites.js`, `topologies.js`, `engine.js`, `app.js`, `favicon.svg`) directly into your `*.github.io` repository (for example, `projects/fives/inspecter-switch/`). No Python backend, bundler, or WASM runtime is needed.
 
-If you ever change the underlying topologies in `faultference/topologies/` or `testbed/topologies/`, regenerate `dashboard/static/topologies.js` via:
+If you ever change the underlying topologies in `topologies/` or `testbed/topologies/`, regenerate `dashboard/static/topologies.js` via:
 
 ```bash
 .venv/bin/python dashboard/export_topologies.py

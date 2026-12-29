@@ -1,4 +1,4 @@
-"""Game/session engine for the FaultFerence 2D Detective + Wordle game.
+"""Game/session engine for the FIVES 2D Detective + Wordle game.
 
 Wraps `fives` directly: samples a network fault case, lays out a collision-free
 2D server room (with staggered cable sockets & wrapped long WAN chains), scopes
@@ -42,7 +42,7 @@ from fives.inference import InferenceEngine
 from fives.systems import NetworkSystem, TelemetryRecord, TelemetryWindow
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOPO_DIR = os.path.join(REPO_ROOT, "faultference", "topologies")
+TOPO_DIR = os.path.join(REPO_ROOT, "topologies")
 TESTBED_TOPO_DIR = os.path.join(REPO_ROOT, "testbed", "topologies")
 
 TOPOLOGIES = {

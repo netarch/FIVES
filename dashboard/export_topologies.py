@@ -1,4 +1,4 @@
-"""Export all 6 FaultFerence network topologies into static `dashboard/static/topologies.js`.
+"""Export all 6 FIVES network topologies into static `dashboard/static/topologies.js`.
 
 Allows `Inspector Switch` (`dashboard/static/`) to run 100% client-side on GitHub Pages (`github.io`)
 with zero Python backend.

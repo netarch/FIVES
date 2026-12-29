@@ -1,4 +1,4 @@
-"""FIVES: Fault Inference within Equivalent Systems via Perturbation."""
+"""FIVES: Fault Inference via Equivalence Separation."""
 
 from .adapters import (
     DoubleO7Adapter,

@@ -1,4 +1,4 @@
-// FaultFerence · 2D Indie Paper-and-Ink Icon & Canvas Sprite Toolkit
+// FIVES · 2D Indie Paper-and-Ink Icon & Canvas Sprite Toolkit
 // Zero external dependencies. Exposes global `window.Sprites`.
 "use strict";
 

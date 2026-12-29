@@ -26,8 +26,8 @@ from fives import (
     run_episode,
 )
 
-REPO_ROOT = "/usr/local/google/home/rahulbothra/faultference"
-TOPO_DIR = os.path.join(REPO_ROOT, "faultference", "topologies")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOPO_DIR = os.path.join(REPO_ROOT, "topologies")
 
 
 def sample_valid_fault(net, rng: np.random.Generator, num_pairs: int = 1):

@@ -288,7 +288,7 @@ class ScoreLocalizer:
 
 
 class FlockCalibrator:
-    """Exact port of `faultference/flock_calibrate.cpp` parameter sweep."""
+    """Port of the legacy `flock_calibrate.cpp` parameter sweep."""
 
     @staticmethod
     def default_param_grid() -> List[Tuple[float, float, float]]:
