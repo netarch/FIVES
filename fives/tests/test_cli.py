@@ -29,6 +29,17 @@ class CliTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             main(["localize", "--topology", "B4", "--fault", "3", "--menu", "bogus"])
 
+    def test_reproduce_resolve_targets(self):
+        from fives.reproduce import resolve_targets
+        plots, tables = resolve_targets(["fig5", "table4"])
+        self.assertEqual(plots, ["steps-ft", "steps-rg", "steps-WAN"])
+        self.assertEqual(tables, ["table4"])
+        all_p, all_t = resolve_targets(None)
+        self.assertEqual(len(all_p), 15)
+        self.assertEqual(all_t, ["table4", "table5", "table6"])
+        with self.assertRaises(ValueError):
+            resolve_targets(["testbed"])
+
 
 if __name__ == "__main__":
     unittest.main()
