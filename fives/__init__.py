@@ -1,15 +1,26 @@
 """FIVES: Fault Inference within Equivalent Systems via Perturbation."""
 
+from .adapters import (
+    DoubleO7Adapter,
+    LikelihoodAdapter,
+    NetBouncerAdapter,
+    ScoreAdapter,
+    SetReduceAdapter,
+)
 from .perturbations import (
+    AclCounterPoll,
     ActiveProbe,
     ComponentReset,
     FlowGroupSplit,
     FlowLinkDrain,
     FullLinkDrain,
+    OspfWeightChange,
     PacketMirror,
     Perturbation,
     PerturbationPlane,
+    StaticRoute,
     SubtleWeightShift,
+    SwitchDisable,
 )
 from .systems import (
     FailureMode,
@@ -72,6 +83,15 @@ from .trace_localization import (
 )
 
 __all__ = [
+    "AclCounterPoll",
+    "OspfWeightChange",
+    "StaticRoute",
+    "SwitchDisable",
+    "DoubleO7Adapter",
+    "LikelihoodAdapter",
+    "NetBouncerAdapter",
+    "ScoreAdapter",
+    "SetReduceAdapter",
     "ActiveProbe",
     "CheapestFirstOperatorPlanner",
     "ComponentReset",

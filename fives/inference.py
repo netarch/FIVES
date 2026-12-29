@@ -6,7 +6,18 @@ import numpy as np
 from scipy.special import logsumexp
 from scipy.stats import binom
 
-from .perturbations import ActiveProbe, ComponentReset, FlowLinkDrain, FullLinkDrain, PacketMirror, SubtleWeightShift
+from .perturbations import (
+    AclCounterPoll,
+    ActiveProbe,
+    ComponentReset,
+    FlowLinkDrain,
+    FullLinkDrain,
+    OspfWeightChange,
+    PacketMirror,
+    StaticRoute,
+    SubtleWeightShift,
+    SwitchDisable,
+)
 from .systems import NetworkSystem, TelemetryRecord, TelemetryWindow
 
 
@@ -32,44 +43,46 @@ class InferenceEngine:
 
 
 class SetIntersectionInference(InferenceEngine):
-    """Deterministic split-intersection inference with statistical rate-shift checks (human/basic mode).
+    """Deterministic split-intersection inference with one pass/fail test per record (human/basic mode).
 
-    path_aware=False (legacy): a probe/mirror is judged bad if >= 1 bad unit and rate > 10x background,
-      and a probe's verdict applies to every node on every ECMP sub-path between its endpoints.
-    path_aware=True: a probe/mirror is judged bad iff a one-sided binomial test against the background
-      rate rejects at PATH_AWARE_ALPHA, and a probe's verdict applies only to the nodes on the exact path
-      it took (`TelemetryRecord.traced_path`, as traceroute reveals).
+    A record (application traffic, probe, or mirror) shows the symptom iff a one-sided binomial test against the
+    background noise rate rejects at SYMPTOM_ALPHA. After a drain or a reset, the symptom is cleared iff the
+    application record passes this test and is likelier under the noise rate than under the pair's initial rate.
+    path_aware=False: a probe's verdict applies to every node on every ECMP sub-path between its endpoints.
+    path_aware=True: a probe's verdict applies only to the nodes on the exact path it took
+      (`TelemetryRecord.traced_path`, as traceroute reveals).
     """
 
-    PATH_AWARE_ALPHA = 1.0e-3
+    SYMPTOM_ALPHA = 1.0e-3
 
     def __init__(self, system: NetworkSystem, path_aware: bool, bg_noise_prob: float = 1.0e-4):
         self.system = system
         self.path_aware = path_aware
         self.bg_noise_prob = bg_noise_prob
         self.suspects: Set[int] = set()
-        self.baseline_bad_rate: Dict[Tuple[int, int], float] = {}
+        # Failure rate of each affected pair before any perturbation, where it exceeds the noise rate.
+        self.initial_rate: Dict[Tuple[int, int], float] = {}
 
     def reset(self, candidate_nodes: Sequence[int]) -> None:
         self.suspects = set(candidate_nodes)
-        self.baseline_bad_rate = {}
+        self.initial_rate = {}
 
     def _is_anomalous(self, rec: TelemetryRecord) -> bool:
-        """Whether a probe / mirror record shows bad units beyond background noise."""
-        if self.path_aware:
-            p_value = float(binom.sf(rec.packets_bad - 1, rec.packets_sent, self.bg_noise_prob))
-            return p_value < self.PATH_AWARE_ALPHA
-        rate = float(rec.packets_bad) / float(max(1, rec.packets_sent))
-        return (rec.packets_bad >= 1) and (rate > 10.0 * self.bg_noise_prob)
+        """Whether a record shows more bad units than the background noise explains."""
+        return float(binom.sf(rec.packets_bad - 1, rec.packets_sent, self.bg_noise_prob)) < self.SYMPTOM_ALPHA
+
+    def _symptom_persists(self, rec: TelemetryRecord) -> bool:
+        """Whether an affected pair still shows its symptom (see the class docstring)."""
+        k, n = rec.packets_bad, rec.packets_sent
+        return self._is_anomalous(rec) or binom.logpmf(k, n, self.initial_rate[rec.pair]) >= binom.logpmf(k, n, self.bg_noise_prob)
 
     def update(self, window: TelemetryWindow) -> None:
         if window.perturbation is None:
             # Initial passive snapshot: narrow to union of switches on affected pairs' paths
             path_nodes: Set[int] = set()
             for rec in window.records:
-                rate = float(rec.packets_bad) / float(max(1, rec.packets_sent))
-                self.baseline_bad_rate[rec.pair] = rate
-                if rate > 5.0 * self.bg_noise_prob and rec.packets_bad > 0:
+                if rec.packets_bad / rec.packets_sent > self.bg_noise_prob:
+                    self.initial_rate[rec.pair] = rec.packets_bad / rec.packets_sent
                     for path, _ in rec.path_weights:
                         path_nodes.update(path)
             if len(path_nodes) > 0:
@@ -79,10 +92,10 @@ class SetIntersectionInference(InferenceEngine):
         pert = window.perturbation
 
         if isinstance(pert, ComponentReset):
-            still_bad = any(
-                (float(r.packets_bad) / float(max(1, r.packets_sent))) > max(5.0 * self.bg_noise_prob, 0.35 * self.baseline_bad_rate[r.pair])
-                for r in window.records if not r.is_probe and not r.is_mirror
-            )
+            app = [r for r in window.records if not r.is_probe and not r.is_mirror and r.pair in self.initial_rate]
+            if len(app) == 0:
+                return  # the symptom was never seen, so its absence says nothing
+            still_bad = any(self._symptom_persists(r) for r in app)
             next_set = (self.suspects - {pert.node}) if still_bad else ({pert.node} & self.suspects)
             if len(next_set) > 0:
                 self.suspects = next_set
@@ -105,7 +118,7 @@ class SetIntersectionInference(InferenceEngine):
                 self.suspects = next_set
             return
 
-        if isinstance(pert, PacketMirror):
+        if isinstance(pert, (PacketMirror, AclCounterPoll)):
             mir_recs = [r for r in window.records if r.is_mirror]
             if len(mir_recs) == 1:
                 mr = mir_recs[0]
@@ -118,21 +131,15 @@ class SetIntersectionInference(InferenceEngine):
                     self.suspects = next_set
             return
 
-        if isinstance(pert, (FlowLinkDrain, FullLinkDrain)):
-            # Check if draining eliminated the symptom on affected pairs
+        if isinstance(pert, (FlowLinkDrain, FullLinkDrain, StaticRoute, OspfWeightChange, SwitchDisable)):
+            # Check whether the affected pairs still show the symptom
             for rec in window.records:
-                if rec.is_probe or rec.is_mirror:
+                if rec.is_probe or rec.is_mirror or rec.pair not in self.initial_rate:
                     continue
-                base_r = self.baseline_bad_rate[rec.pair]
-                if base_r <= 5.0 * self.bg_noise_prob:
-                    continue
-                curr_r = float(rec.packets_bad) / float(max(1, rec.packets_sent))
                 active_nodes: Set[int] = set()
                 for path, _ in rec.path_weights:
                     active_nodes.update(path)
-                # Symptom eliminated if bad rate dropped by >75% (or to noise floor)
-                eliminated = curr_r <= max(3.0 * self.bg_noise_prob, 0.20 * base_r)
-                next_set = (self.suspects - active_nodes) if eliminated else (self.suspects & active_nodes)
+                next_set = (self.suspects & active_nodes) if self._symptom_persists(rec) else (self.suspects - active_nodes)
                 if len(next_set) > 0:
                     self.suspects = next_set
             return

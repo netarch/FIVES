@@ -45,7 +45,7 @@ class ActiveProbe(Perturbation):
 
 @dataclass(frozen=True)
 class PacketMirror(Perturbation):
-    """Filtered or unfiltered packet mirroring / ACL hit counter on a component."""
+    """Filtered or unfiltered packet mirroring on a component."""
 
     node: int
     filtered: bool
@@ -162,3 +162,95 @@ class ComponentReset(Perturbation):
 
     def short_name(self) -> str:
         return f"Reset({self.node})"
+
+
+@dataclass(frozen=True)
+class SwitchDisable(Perturbation):
+    """Take switch `node` out of forwarding; all traffic routes around it."""
+
+    node: int
+
+    def __init__(self, node: int):
+        object.__setattr__(self, "plane", PerturbationPlane.CONTROL)
+        object.__setattr__(self, "kind", "switch_disable")
+        object.__setattr__(self, "key", ("switch_disable", node))
+        object.__setattr__(self, "node", node)
+
+    def short_name(self) -> str:
+        return f"Disable({self.node})"
+
+
+@dataclass(frozen=True)
+class StaticRoute(Perturbation):
+    """Static route at `u` that pins traffic of `flow_pair` to next hop `v`."""
+
+    u: int
+    v: int
+    flow_pair: Tuple[int, int]
+
+    def __init__(self, u: int, v: int, flow_pair: Tuple[int, int]):
+        object.__setattr__(self, "plane", PerturbationPlane.CONTROL)
+        object.__setattr__(self, "kind", "static_route")
+        object.__setattr__(self, "key", ("static_route", u, v, flow_pair))
+        object.__setattr__(self, "u", u)
+        object.__setattr__(self, "v", v)
+        object.__setattr__(self, "flow_pair", flow_pair)
+
+    def short_name(self) -> str:
+        return f"StaticRoute({self.u}->{self.v}, pair={self.flow_pair})"
+
+
+@dataclass(frozen=True)
+class OspfWeightChange(Perturbation):
+    """Set the OSPF cost of link (u, v), in both directions, to `weight` (all other links cost 1).
+
+    Unlike a drain, the link stays up, so it still carries traffic that has no path of equal or lower cost.
+    """
+
+    u: int
+    v: int
+    weight: int
+
+    def __init__(self, u: int, v: int, weight: int):
+        assert weight > 1
+        a, b = (u, v) if u < v else (v, u)
+        object.__setattr__(self, "plane", PerturbationPlane.CONTROL)
+        object.__setattr__(self, "kind", "ospf_weight_change")
+        object.__setattr__(self, "key", ("ospf_weight_change", a, b, weight))
+        object.__setattr__(self, "u", u)
+        object.__setattr__(self, "v", v)
+        object.__setattr__(self, "weight", weight)
+
+    def short_name(self) -> str:
+        return f"OspfWeight({self.u}<->{self.v}, w={self.weight})"
+
+
+@dataclass(frozen=True)
+class AclCounterPoll(Perturbation):
+    """Poll an ACL hit counter for `flow_pair` on the ingress of `node`.
+
+    The counter shows how many of the flow's packets reach `node`, so it exposes losses strictly upstream of
+    `node`. It counts packets and cannot show added latency.
+    """
+
+    node: int
+    flow_pair: Tuple[int, int]
+
+    def __init__(self, node: int, flow_pair: Tuple[int, int]):
+        object.__setattr__(self, "plane", PerturbationPlane.TELEMETRY)
+        object.__setattr__(self, "kind", "acl_counter_poll")
+        object.__setattr__(self, "key", ("acl_counter_poll", node, flow_pair))
+        object.__setattr__(self, "node", node)
+        object.__setattr__(self, "flow_pair", flow_pair)
+
+    def short_name(self) -> str:
+        return f"AclCounter({self.node}, pair={self.flow_pair})"
+
+
+def observed_prefix(p: Perturbation, path: Tuple[int, ...]) -> Tuple[int, ...]:
+    """Nodes of `path` whose losses a mirror or an ACL counter at `p.node` can see."""
+    idx = path.index(p.node)
+    if isinstance(p, PacketMirror):
+        return path[: idx + 1]  # egress mirror: includes the node itself
+    assert isinstance(p, AclCounterPoll)
+    return path[:idx]

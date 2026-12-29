@@ -9,17 +9,23 @@ import numpy as np
 from scipy.stats import norm
 
 from .perturbations import (
+    AclCounterPoll,
     ActiveProbe,
     ComponentReset,
     FlowGroupSplit,
     FlowLinkDrain,
     FullLinkDrain,
+    OspfWeightChange,
     PacketMirror,
     Perturbation,
+    StaticRoute,
     SubtleWeightShift,
+    SwitchDisable,
+    observed_prefix,
 )
 
 HOST_OFFSET = 10000
+OSPF_RAISED_WEIGHT = 10
 
 
 class FailureMode(Enum):
@@ -97,6 +103,11 @@ class SafetyConfig:
     enable_flow_link_drains: bool = True
     enable_packet_mirror: bool = False
     enable_component_reset: bool = True
+    enable_switch_disable: bool = False
+    enable_static_routes: bool = False
+    enable_ospf_weights: bool = False
+    # Switches whose ACL hit counters can be polled and are accurate.
+    acl_counter_nodes: FrozenSet[int] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -233,6 +244,63 @@ class NetworkSystem:
             assert total > 0.0
             return tuple((p, rw / total) for p, rw in zip(base_paths, raw_weights))
 
+        if isinstance(perturbation, StaticRoute) and perturbation.flow_pair == pair:
+            u, v = perturbation.u, perturbation.v
+            # Traffic keeps its ECMP split up to `u`, then follows the pinned next hop.
+            reach: Dict[Tuple[int, ...], float] = {}
+            pinned: Dict[Tuple[int, ...], List[Tuple[int, ...]]] = {}
+            out: List[Tuple[Tuple[int, ...], float]] = []
+            w = 1.0 / len(base_paths)
+            for p in base_paths:
+                if u not in p[:-1]:
+                    out.append((p, w))
+                    continue
+                i = p.index(u)
+                prefix = p[: i + 1]
+                reach[prefix] = reach.get(prefix, 0.0) + w
+                if p[i + 1] == v:
+                    pinned.setdefault(prefix, []).append(p)
+            for prefix, share in reach.items():
+                if prefix not in pinned:
+                    return ()
+                for p in pinned[prefix]:
+                    out.append((p, share / len(pinned[prefix])))
+            return tuple(out)
+
+        if isinstance(perturbation, SwitchDisable):
+            node = perturbation.node
+            if node in pair:
+                return ()
+            kept = [p for p in base_paths if node not in p]
+            if len(kept) == 0:
+                g_mod = self.G.copy()
+                g_mod.remove_node(node)
+                if not nx.has_path(g_mod, pair[0], pair[1]):
+                    return ()
+                kept = [
+                    tuple(p)
+                    for p in itertools.islice(nx.all_shortest_paths(g_mod, source=pair[0], target=pair[1]), 256)
+                ]
+            w = 1.0 / len(kept)
+            return tuple((p, w) for p in kept)
+
+        if isinstance(perturbation, OspfWeightChange):
+            link = {perturbation.u, perturbation.v}
+            kept = [p for p in base_paths if not any({p[i], p[i + 1]} == link for i in range(len(p) - 1))]
+            if len(kept) == 0:
+                kept = [
+                    tuple(p)
+                    for p in itertools.islice(
+                        nx.all_shortest_paths(
+                            self.G, source=pair[0], target=pair[1],
+                            weight=lambda a, b, _: perturbation.weight if {a, b} == link else 1,
+                        ),
+                        256,
+                    )
+                ]
+            w = 1.0 / len(kept)
+            return tuple((p, w) for p in kept)
+
         w = 1.0 / len(base_paths)
         return tuple((p, w) for p in base_paths)
 
@@ -315,6 +383,11 @@ class NetworkSystem:
                             elif sw in self.safety.mirror_unfiltered_only_nodes:
                                 add(PacketMirror(sw, False, pair))
 
+                # 2b. Telemetry: ACL hit counters on path switches (losses upstream of the switch)
+                for sw in path[1:]:
+                    if sw in self.safety.acl_counter_nodes:
+                        add(AclCounterPoll(sw, pair))
+
                 # 3. Control: Flow-scoped drains & Subtle ECMP/WCMP weight shifts
                 if len(paths) > 1:
                     for idx in range(len(path) - 1):
@@ -323,6 +396,8 @@ class NetworkSystem:
                             add(FlowLinkDrain(u, v, pair))
                         if self.safety.enable_subtle_weight_shifts:
                             add(SubtleWeightShift(u, v, 0.20, pair))
+                        if self.safety.enable_static_routes:
+                            add(StaticRoute(u, v, pair))
 
             # 3b. Control: Prefix-scoped WCMP/PBR next-hop-group binary splits at multi-path fanout switches
             if len(paths) > 2 and self.safety.enable_group_splits:
@@ -353,6 +428,11 @@ class NetworkSystem:
         # 4. Control: Global Full Link Drains (when flow-scoped rules are unsupported or single-prefix)
         for u, v in sorted(relevant_edges):
             add(FullLinkDrain(u, v))
+            if self.safety.enable_ospf_weights:
+                add(OspfWeightChange(u, v, OSPF_RAISED_WEIGHT))
+        if self.safety.enable_switch_disable:
+            for sw in sorted(suspects):
+                add(SwitchDisable(sw))
 
         # 5. Physical: Component Reset / Replace on remaining suspects
         if self.safety.enable_component_reset:
@@ -495,13 +575,15 @@ class NetworkSystem:
                     traced_path=chosen_sp,
                 )
             )
-        elif isinstance(perturbation, PacketMirror):
+        elif isinstance(perturbation, (PacketMirror, AclCounterPoll)):
+            if isinstance(perturbation, AclCounterPoll) and failure.mode == FailureMode.HIGH_LATENCY:
+                raise ValueError("ACL hit counters count packets and cannot observe added latency")
             # Packet mirror at switch `m` observes whether packets arriving/departing `m` are already corrupted/dropped upstream (including `m`) vs downstream!
             base_paths = self.shortest_paths(perturbation.flow_pair[0], perturbation.flow_pair[1])
             through_m = [p for p in base_paths if perturbation.node in p]
             if len(through_m) > 0:
                 # Upstream prefix up to and including `perturbation.node`
-                up_prefixes = [p[: p.index(perturbation.node) + 1] for p in through_m]
+                up_prefixes = [observed_prefix(perturbation, p) for p in through_m]
                 w = 1.0 / len(up_prefixes)
                 pw_mir = tuple((up, w) for up in up_prefixes)
                 n_mir = 200

@@ -6,14 +6,19 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
 
 from .perturbations import (
+    AclCounterPoll,
     ActiveProbe,
     ComponentReset,
     FlowGroupSplit,
     FlowLinkDrain,
     FullLinkDrain,
+    OspfWeightChange,
     PacketMirror,
     Perturbation,
+    StaticRoute,
     SubtleWeightShift,
+    SwitchDisable,
+    observed_prefix,
 )
 from .systems import NetworkSystem
 
@@ -139,6 +144,27 @@ class SafetyFilter:
                         return False
             return True
 
+        if isinstance(p, AclCounterPoll):
+            return p.node in cfg.acl_counter_nodes and p.node not in cfg.external_blackbox_nodes
+
+        if isinstance(p, (StaticRoute, OspfWeightChange, SwitchDisable)):
+            nodes = {p.node} if isinstance(p, SwitchDisable) else {p.u, p.v}
+            if nodes & (cfg.drain_banned_nodes | cfg.external_blackbox_nodes):
+                return False
+            if isinstance(p, SwitchDisable):
+                if p.node in self.system.rack_nodes:
+                    return False
+                rest = self.system.G.copy()
+                rest.remove_node(p.node)
+                if not nx.is_connected(rest):
+                    return False
+            pairs = [p.flow_pair] if isinstance(p, StaticRoute) else active_pairs
+            for pair in pairs:
+                post = self.system.paths_under_perturbation(pair, p)
+                if len(post) == 0 or len(post) / len(self.system.shortest_paths(*pair)) < cfg.min_bandwidth_ratio:
+                    return False
+            return True
+
         if isinstance(p, ComponentReset):
             if p.node in cfg.reset_banned_nodes or p.node in cfg.external_blackbox_nodes:
                 return False
@@ -200,11 +226,13 @@ class TwoPhaseImpactEstimator:
             obs_d = 0.15
             return ImpactBreakdown(apply_t, apply_d * mult, obs_t, obs_d * mult)
 
-        if isinstance(p, PacketMirror):
+        if isinstance(p, (PacketMirror, AclCounterPoll)):
+            # Polling an ACL counter costs the same as a filtered mirror: one flow-specific ACL, no rerouting.
+            filtered = isinstance(p, AclCounterPoll) or p.filtered
             apply_t = 2.0
-            apply_d = 0.10 if p.filtered else 0.60
+            apply_d = 0.10 if filtered else 0.60
             obs_t = max(4.0, min(20.0, 3.0 / max(0.01, expected_drop_prob)))
-            obs_d = 0.25 if p.filtered else 1.80
+            obs_d = 0.25 if filtered else 1.80
             return ImpactBreakdown(apply_t, apply_d * mult, obs_t, obs_d * mult)
 
         if isinstance(p, SubtleWeightShift):
@@ -258,7 +286,29 @@ class TwoPhaseImpactEstimator:
             obs_d = 1.20 * rerouted_frac + 3.5 * cong_delta
             return ImpactBreakdown(apply_t, apply_d * mult, obs_t, obs_d * mult)
 
-        if isinstance(p, FullLinkDrain):
+        if isinstance(p, StaticRoute):
+            # Same model as a flow-scoped drain, for the share of the pair's traffic that changes path.
+            base = dict(self.system.paths_under_perturbation(p.flow_pair, None))
+            post = dict(self.system.paths_under_perturbation(p.flow_pair, p))
+            rerouted_frac = sum(max(0.0, w - post.get(path, 0.0)) for path, w in base.items())
+            rem_frac = max(0.1, 1.0 - rerouted_frac)
+            base_u = self.system.edge_loads[(p.u, p.v)]
+            post_u = base_u + 0.18 * (rerouted_frac / rem_frac)
+            cong_delta = self._congestion_penalty(post_u) - self._congestion_penalty(base_u)
+            obs_t = max(5.0, min(25.0, 3.0 / max(0.01, expected_drop_prob)))
+            return ImpactBreakdown(4.0, 0.80 * rerouted_frac * mult, obs_t, (1.20 * rerouted_frac + 3.5 * cong_delta) * mult)
+
+        if isinstance(p, SwitchDisable):
+            # A full drain of every link of the switch, applied together.
+            links = [FullLinkDrain(p.node, nb) for nb in self.system.G.neighbors(p.node)]
+            parts = [self.estimate(link, expected_drop_prob) for link in links]
+            return ImpactBreakdown(
+                max(x.apply_time_sec for x in parts), sum(x.apply_disruption for x in parts),
+                max(x.obs_time_sec for x in parts), sum(x.obs_disruption for x in parts),
+            )
+
+        if isinstance(p, (FullLinkDrain, OspfWeightChange)):
+            # Raising an OSPF cost moves the same traffic and needs the same convergence as a full drain.
             base_u = self.system.edge_loads[(p.u, p.v)]
             deg = max(1, self.system.G.degree(p.u) - 1)
             post_u = base_u + (base_u / float(deg))
@@ -302,13 +352,13 @@ class MultiOutcomeEfficacyEstimator:
             hit_frac = sum(1.0 for sp in sub_paths if culprit in sp) / float(len(sub_paths))
             return ("probe", round(hit_frac, 2))
 
-        if isinstance(p, PacketMirror):
+        if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
             through_m = [path for path in base_paths if p.node in path]
             if len(through_m) == 0:
                 return ("mirror", 0.0)
             up_hits = sum(
-                1.0 for path in through_m if culprit in path[: path.index(p.node) + 1]
+                1.0 for path in through_m if culprit in observed_prefix(p, path)
             ) / float(len(through_m))
             return ("mirror", round(up_hits, 2))
 
@@ -361,15 +411,14 @@ class MultiOutcomeEfficacyEstimator:
                 buckets[sig].append(s)
             return buckets
 
-        if isinstance(p, PacketMirror):
+        if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
             through_m = [path for path in base_paths if p.node in path]
             hit_map = {s: 0.0 for s in suspects}
             if len(through_m) > 0:
                 inv_m = 1.0 / float(len(through_m))
                 for path in through_m:
-                    idx_m = path.index(p.node)
-                    for n in path[: idx_m + 1]:
+                    for n in observed_prefix(p, path):
                         if n in suspect_set:
                             hit_map[n] += inv_m
             for s in suspects:
@@ -468,7 +517,7 @@ class MultiOutcomeEfficacyEstimator:
             pairs_w = q_bar * (1.0 - q_bar) * float(len(suspects) * len(suspects))
             return max(0.0, mi), pairs_w
 
-        if isinstance(p, PacketMirror):
+        if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
             through_m = [path for path in base_paths if p.node in path]
             if len(through_m) == 0:
@@ -478,7 +527,7 @@ class MultiOutcomeEfficacyEstimator:
             for c in suspects:
                 p_c = p_node_map[c] if (p_node_map is not None and c in p_node_map) else expected_drop_prob
                 up_frac = sum(
-                    1.0 for path in through_m if c in path[: path.index(p.node) + 1]
+                    1.0 for path in through_m if c in observed_prefix(p, path)
                 ) / float(len(through_m))
                 q_fail[c] = 1.0 - ((1.0 - max(1.0e-4, up_frac * p_c)) ** n_mir)
             q_bar = sum(probs[c] * q_fail[c] for c in suspects)
