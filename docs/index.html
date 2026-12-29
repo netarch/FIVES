@@ -106,14 +106,14 @@
         FIVES automates this search: given the network topology, telemetry from the failing connections, and a menu of permitted perturbations, it maintains the set of switches that could still be faulty. In each round, FIVES applies one perturbation, observes the effect, reverts the change, and updates the remaining suspects. It stops when one switch remains or no permitted perturbation can narrow the set further.
       </p>
       <p>
-        The menu supports seven types of perturbations: draining a link or switch (for all traffic or selected connections), rebooting or replacing a device, sending probes, mirroring selected packets, installing static routes, adjusting routing weights, and reading ACL packet counters.
+        The menu can include any perturbation, as long as FIVES is told how to apply and undo it, what it costs, where it is allowed, and how its outcome depends on which switch is faulty. Our implementation includes seven types that operators commonly use: draining a link or switch (for all traffic or selected connections), rebooting or replacing a device, sending probes, mirroring selected packets, installing static routes, adjusting routing weights, and reading ACL packet counters.
       </p>
     </section>
 
     <div class="wide">
       <figure>
         <div class="fig-frame flush">
-          <img src="assets/figures/fig_architecture.svg?v=3" alt="FIVES architecture showing inputs, inference system, sequence generator, perturbation menu, and isolated faulty switch">
+          <img src="assets/figures/fig_architecture.svg?v=4" alt="FIVES architecture showing inputs, inference system, sequence generator, perturbation menu, and isolated faulty switch">
         </div>
         <figcaption>
           In each round, the inference system updates the suspect set <em>D</em> from all telemetry collected so far, and the sequence generator picks the next perturbation from the operator's menu.
@@ -180,7 +180,7 @@
         To use FIVES, an operator first describes the network and the problem. The network is a graph of switches and links together with its routing tables, which can come from device configurations or a central controller. The problem is described by measurements of the failing connections at the end hosts, such as packet drops, retransmissions, and latency. FIVES does not need packet captures at every switch or programmable switches, and switch counters are optional.
       </p>
       <p>
-        The operator then decides what FIVES may do in this network. For each permitted type of perturbation, they specify how to apply it, how to undo it, and what it costs in time and in disrupted traffic. An operator facing an urgent outage can give more weight to time, while one running close to capacity can give more weight to disruption. Constraints are expressed through the cost as well, so if a link must not be drained because too little spare capacity would remain, or if a switch model does not support packet mirroring, that perturbation gets an infinite cost and FIVES never selects it.
+        The operator then decides what FIVES may do in this network. They choose which types of perturbations to permit, add their own if needed, and set what each one costs in time and in disrupted traffic. An operator facing an urgent outage can give more weight to time, while one running close to capacity can give more weight to disruption. Constraints are expressed through the cost as well, so if a link must not be drained because too little spare capacity would remain, or if a switch model does not support packet mirroring, that perturbation gets an infinite cost and FIVES never selects it.
       </p>
       <p>
         It is best to begin in simulation, where you can place a fault in your own topology and see which perturbations FIVES would choose under your constraints. For example, this command simulates a fault at switch 3 of B4, a wide-area network that comes with the code, and permits probes, drains, and reboots (<code>reset</code>). It prints each perturbation FIVES chooses, its cost, and the number of suspects left:
