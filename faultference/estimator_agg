@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PY="${PYTHON_BIN:-$REPO_ROOT/.venv/bin/python}"
-[ -x "$PY" ] || PY="python3"
-exec env PYTHONPATH="$REPO_ROOT${PYTHONPATH:+:$PYTHONPATH}" "$PY" -c 'import sys; from fives.trace_localization import main_estimator_agg; raise SystemExit(main_estimator_agg(sys.argv[1:]))' "$@"
