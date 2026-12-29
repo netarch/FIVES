@@ -32,11 +32,11 @@
       </a>
     </div>
     <nav class="links" aria-label="Project links">
-      <a class="btn" href="https://github.com/netarch/FIVES" target="_blank" rel="noopener noreferrer">Code (GitHub)</a>
-      <a class="btn" href="./inspector-switch/">Play Inspector Switch</a>
-      <a class="btn btn-secondary" href="#usage">How to Use</a>
-      <a class="btn btn-secondary" href="#results">Results</a>
-      <a class="btn btn-secondary" href="#citation">BibTeX</a>
+      <a class="btn" href="#overview">Overview</a>
+      <a class="btn" href="#results">Results</a>
+      <a class="btn" href="#usage">How to Use</a>
+      <a class="btn" href="./inspector-switch/">Play Simulation Game</a>
+      <a class="btn" href="#citation">BibTeX</a>
     </nav>
   </div>
 </header>
@@ -58,7 +58,7 @@
 
   <hr class="divider">
 
-  <section id="abstract">
+  <section id="overview">
     <div class="container prose">
       <h2>Abstract</h2>
       <p>
@@ -91,12 +91,53 @@
 
   <hr class="divider">
 
+  <section id="results">
+    <div class="container">
+      <h2>Key Results</h2>
+      <div class="prose">
+        <p>
+          Across Clos fabrics, random regular (Jellyfish) graphs, and four WANs, FIVES requires substantially fewer perturbations than NetPilot and SmartOp, and its advantage grows with Clos size. Where exact optimization is tractable on WANs, greedy sequencing (<em>k</em> = 1) stays within 7% of optimal cost. In the campus and 8,192-server ML-cluster evaluations, FIVES uses 3.6 vs. 9.2/12.5 perturbations (campus) and isolates 20/20 silent-drop faults in 17.6 perturbations (ML cluster), while NetPilot and SmartOp isolate 11/20 and 9/20.
+        </p>
+      </div>
+      <div class="plot-grid">
+        <figure>
+          <img src="assets/steps-ft.png" alt="Perturbations vs topology size on Clos networks">
+          <figcaption>Clos networks (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/steps-rg.png" alt="Perturbations vs topology size on Jellyfish random graphs">
+          <figcaption>Random graphs (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/steps-WAN.png" alt="Perturbations on B4, Kdl, UsCarrier, and ASN2k">
+          <figcaption>WAN topologies (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+      </div>
+      <div class="plot-grid" style="margin-top: 24px;">
+        <figure>
+          <img src="assets/campus-steps6.png" alt="Perturbations in campus network: FIVES 3.6, NetPilot 9.2, SmartOp 12.5">
+          <figcaption>Campus network (# perturbations)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/meta-steps6.png" alt="Perturbations in ML cluster: FIVES 17.6 (20/20)">
+          <figcaption>ML training cluster (20 trials, 3% silent drop)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/opt-steps3.png" alt="FIVES compared with exact optimal sequence on WAN topologies">
+          <figcaption>Comparison with exact OPT on WANs</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
   <section id="usage">
     <div class="container prose">
       <h2>How to Use FIVES</h2>
 
       <h3>1. Install</h3>
-      <p>Requires Python 3.10+ (<code>numpy</code>, <code>scipy</code>, <code>networkx</code>, and <code>matplotlib</code> are installed automatically). Installing in editable mode exposes both <code>fives</code> and <code>python -m fives</code>:</p>
+      <p>Requires Python 3.10+ (<code>numpy</code>, <code>scipy</code>, <code>networkx</code>, and <code>matplotlib</code> are installed automatically). Clone the <a href="https://github.com/netarch/FIVES" target="_blank" rel="noopener noreferrer">GitHub repository</a> and install it in editable mode to expose both <code>fives</code> and <code>python -m fives</code>:</p>
       <div class="code-wrap">
         <button class="copy-btn" type="button" data-copy>Copy</button>
         <pre><code>git clone https://github.com/netarch/FIVES.git
@@ -160,47 +201,6 @@ Result: [sw-3(3)] | perturbations=4 | cost=1.72 | time=19.5s | precision=1.00 | 
         <pre><code>./reproduce.sh --plots-only
 ./reproduce.sh --plots-only --only fig5
 ./reproduce.sh --quick --only campus --results-dir /tmp/fives-quick</code></pre>
-      </div>
-    </div>
-  </section>
-
-  <hr class="divider">
-
-  <section id="results">
-    <div class="container">
-      <h2>Key Results</h2>
-      <div class="prose">
-        <p>
-          Across Clos fabrics, random regular (Jellyfish) graphs, and four WANs, FIVES requires substantially fewer perturbations than NetPilot and SmartOp, and its advantage grows with Clos size. Where exact optimization is tractable on WANs, greedy sequencing (<em>k</em> = 1) stays within 7% of optimal cost. In the campus and 8,192-server ML-cluster evaluations, FIVES uses 3.6 vs. 9.2/12.5 perturbations (campus) and isolates 20/20 silent-drop faults in 17.6 perturbations (ML cluster), while NetPilot and SmartOp isolate 11/20 and 9/20.
-        </p>
-      </div>
-      <div class="plot-grid">
-        <figure>
-          <img src="assets/steps-ft.png" alt="Perturbations vs topology size on Clos networks">
-          <figcaption>Clos networks (black holes, &lambda; = 0.5)</figcaption>
-        </figure>
-        <figure>
-          <img src="assets/steps-rg.png" alt="Perturbations vs topology size on Jellyfish random graphs">
-          <figcaption>Random graphs (black holes, &lambda; = 0.5)</figcaption>
-        </figure>
-        <figure>
-          <img src="assets/steps-WAN.png" alt="Perturbations on B4, Kdl, UsCarrier, and ASN2k">
-          <figcaption>WAN topologies (black holes, &lambda; = 0.5)</figcaption>
-        </figure>
-      </div>
-      <div class="plot-grid" style="margin-top: 24px;">
-        <figure>
-          <img src="assets/campus-steps6.png" alt="Perturbations in campus network: FIVES 3.6, NetPilot 9.2, SmartOp 12.5">
-          <figcaption>Campus network (# perturbations)</figcaption>
-        </figure>
-        <figure>
-          <img src="assets/meta-steps6.png" alt="Perturbations in ML cluster: FIVES 17.6 (20/20)">
-          <figcaption>ML training cluster (20 trials, 3% silent drop)</figcaption>
-        </figure>
-        <figure>
-          <img src="assets/opt-steps3.png" alt="FIVES compared with exact optimal sequence on WAN topologies">
-          <figcaption>Comparison with exact OPT on WANs</figcaption>
-        </figure>
       </div>
     </div>
   </section>
