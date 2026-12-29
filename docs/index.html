@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FIVES: Fault Inference via Equivalence Separation</title>
-  <meta name="description" content="When limited telemetry leaves multiple network devices indistinguishable, FIVES iteratively selects low-impact perturbations to pinpoint the fault while minimizing localization time and traffic disruption.">
+  <meta name="description" content="When limited telemetry leaves multiple network devices indistinguishable, FIVES iteratively applies temporary network changes or tests to pinpoint the fault while minimizing localization time and traffic disruption.">
   <link rel="icon" type="image/svg+xml" href="assets/fives_icon.svg">
   <link rel="stylesheet" href="style.css?v=3">
 </head>
@@ -17,7 +17,7 @@
       <h1>FIVES: Fault Inference via Equivalence Separation</h1>
     </div>
     <p class="deck">
-      When limited telemetry leaves multiple network devices indistinguishable, FIVES iteratively selects low-impact perturbations to pinpoint the fault while minimizing localization time and traffic disruption.
+      When limited telemetry leaves multiple network devices indistinguishable, FIVES iteratively applies temporary network changes or tests to pinpoint the fault while minimizing localization time and traffic disruption.
     </p>
     <p class="byline">
       By
@@ -47,13 +47,13 @@
     <section id="overview" class="prose">
       <h2 class="first">Network telemetry might not be sufficient to localize faults</h2>
       <p>
-        Finding a faulty device in a large network is hard to do quickly, and harder still without disturbing the traffic that is still working. During the <a href="https://office365itpros.com/2026/11/16/exchange-online-outage-nov26/" target="_blank" rel="noopener noreferrer">November 2026 Microsoft 365 outage</a>, network gateway servers became unresponsive, the traffic redirected away from them overloaded other servers, and the outage lasted nearly 24 hours. In the <a href="https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/" target="_blank" rel="noopener noreferrer">October 2021 Meta outage</a>, a single maintenance command disconnected the company's data centers and also broke the tools its engineers use to investigate failures, so services stayed down for about six hours. Much smaller faults can be just as stubborn. On a production campus network of more than a thousand switches, operators spent days capturing packets at one switch after another before they found a single router with a misconfigured MTU.
+        Finding a faulty device quickly in a large network is difficult, especially without disrupting healthy traffic. During the <a href="https://office365itpros.com/2026/11/16/exchange-online-outage-nov26/" target="_blank" rel="noopener noreferrer">November 2026 Microsoft 365 outage</a>, network gateway servers became unresponsive, traffic redirected away from them overloaded other servers, and the outage lasted nearly 24 hours. In the <a href="https://engineering.fb.com/2021/10/05/networking-traffic/outage-details/" target="_blank" rel="noopener noreferrer">October 2021 Meta outage</a>, a single maintenance command disconnected the company's data centers and broke the tools engineers used to investigate failures, so services stayed down for about six hours. Smaller faults can still take days to isolate. On a production campus network of more than a thousand switches, operators captured packets at one switch after another before finding a single router with a misconfigured MTU.
       </p>
       <p>
-        The trouble is that a switch can drop packets while still passing its own health checks, and the telemetry that operators have often cannot say which switch it is. Capturing every packet at every switch is too expensive, and many switches do not support it, so operators mostly work from what end hosts measure, such as packet loss and latency. These measurements show which connections are failing but say nothing about where along the path the packets disappear. In a data center the end hosts do not even know the path, since each connection is placed on one of many parallel paths.
+        A switch can drop packets while still passing its own health checks, and the telemetry available to operators often cannot identify which switch is at fault. Capturing every packet at every switch is too expensive, and many switches do not support it, so operators mostly work from end-host measurements such as packet loss and latency. Those measurements show which connections are failing, but they do not reveal where along the path packets disappear. In a data center, end hosts do not even know which path a connection took, since switches spread connections across many parallel paths.
       </p>
       <p>
-        The figure below shows the problem on a small Clos network. Connections from src (under R1) to dest (under R6) are spread evenly over six equal-cost paths, one through each of the core switches C1–C6. C3 is silently dropping every packet it receives, so about one in six connections fails. That rate already tells us something. An aggregation switch like A2 sits on two of the six paths, so if it were the culprit we would see one in three connections fail, and the fault must therefore be at a core switch. What the rate cannot tell us is which one, since each of the six carries the same share of the traffic and would cause exactly the same failures.
+        Consider the small Clos network below, where connections from src (under R1) to dest (under R6) are spread evenly over six equal-cost paths, one through each core switch C1–C6. If C3 silently drops every packet it receives, about one in six connections fails. An aggregation switch like A2 sits on two of the six paths, so a fault there would cause roughly one in three connections to fail; the one-in-six rate therefore narrows the fault to the core switches. Still, that rate cannot distinguish among C1–C6, since each carries the same share of traffic and would leave the same fraction of connections failing.
       </p>
     </section>
 
@@ -70,15 +70,15 @@
 
     <section class="prose">
       <p>
-        The problem grows with the network. In an ML training cluster with 160 parallel paths between racks, one silent fault leaves dozens to hundreds of switches looking the same, and no further analysis of that telemetry will separate them.
+        In a larger network such as an ML training cluster with 160 parallel paths between racks, one silent fault leaves dozens to hundreds of switches looking the same, and no further analysis of that telemetry will separate them.
       </p>
 
       <h2>SREs are forced to make manual operations to localize faults</h2>
       <p>
-        When the telemetry cannot narrow things down any further, SREs start perturbing the network. They drain a link so that its traffic moves elsewhere, send probe packets, or reboot a switch, and then watch how the failures respond.
+        When telemetry cannot narrow the suspects any further, SREs make temporary changes or tests on the network, called <em>perturbations</em>, and watch how the failures respond. Common examples include draining a link to move traffic off it, sending probe packets, or rebooting a switch.
       </p>
       <p>
-        Take the Clos network above and suppose an SRE drains the link between R1 and A2. Traffic from src to dest now flows only through A1 and A3, so none of it reaches C3 or C4. If the failures stop, the fault has to be at C3 or C4, and if they continue it is at one of the other four core switches. In our example they stop. The SRE puts R1–A2 back and drains the link between A2 and C3, and the failures stop again, which leaves C3. That is two drains, where rebooting the core switches one at a time could have taken up to five attempts.
+        In the Clos network above, suppose an SRE drains the link between R1 and A2. Traffic from src to dest now flows only through A1 and A3, so none of it reaches C3 or C4. If the failures stop, the fault must be at C3 or C4, and if they continue it is at one of the other four core switches. Because the failures stop in our example, the SRE restores R1–A2 and drains the link between A2 and C3. When the failures stop again, C3 is isolated. That takes two drains, whereas rebooting the core switches one at a time could take up to five attempts.
       </p>
     </section>
 
@@ -95,18 +95,18 @@
 
     <section class="prose">
       <p>
-        Doing this by hand is slow. On the campus network we mentioned, deploying one manual change and evaluating it takes 6–8 hours, so a search that needs several rounds stretches over days. It can also backfire, since a drained link takes capacity away and the links that absorb its traffic may become overloaded.
+        On the campus network mentioned earlier, deploying and evaluating a single manual change takes 6–8 hours, so a search that needs several rounds stretches over days. Manual changes also carry risk, since draining a link removes capacity and can overload the remaining links that absorb its traffic.
       </p>
       <p>
-        It is also easy to misread the result. Had the SRE drained R1–A1 instead, the failures would have gone up from one in six connections to one in four, as C3 would then carry a larger share of the traffic. That outcome is useful, since it clears C1 and C2, but an SRE who only checks whether the problem went away would conclude that the drain showed nothing. Keeping track of this across hundreds of suspects and noisy measurements is very hard to do by hand.
+        If the SRE drained R1–A1 instead, the outcome would be easy to misread. The failure rate would rise from one in six connections to one in four, since C3 would carry a larger share of the traffic. That shift clears C1 and C2, yet an SRE who checks only whether the failures disappeared would conclude that the drain showed nothing. Tracking partial shifts like this across hundreds of suspects and noisy measurements is impractical by hand.
       </p>
 
       <h2>FIVES optimizes active fault localization with minimal operations and network disruption</h2>
       <p>
-        FIVES automates this search, starting from three inputs: the network topology, telemetry from the failing connections, and a menu of perturbations that the operator permits. It keeps track of which switches could still be faulty and works in rounds. In a round, it applies one perturbation, observes what happens, reverts the change, and updates the suspects. It stops when a single switch is left, or when nothing on the menu can narrow the suspects any further.
+        FIVES automates this search using the network topology and routing tables, end-host telemetry from the failing connections, and a menu of perturbations permitted by the operator. In each round, it picks one perturbation, observes the new telemetry, reverts any reversible change, and updates the set of suspect devices. The search stops when a single device remains, or when nothing left on the menu can narrow the suspects further.
       </p>
       <p>
-        Any perturbation can go on the menu, as long as FIVES is told how to apply and undo it, what it costs, where it is allowed, and how its outcome depends on which switch is faulty. Our implementation comes with seven types that operators commonly use: draining a link or switch (for all traffic or only for selected connections), rebooting or replacing a device, sending probes, mirroring selected packets, installing static routes, adjusting routing weights, and reading ACL packet counters.
+        Any perturbation can go on the menu, as long as FIVES is told how to apply and revert it, what it costs, where it is allowed, and how its outcome depends on which device is faulty. Our evaluation models seven common types (shown below), such as draining a link, sending probes, or mirroring packets, while operators can permit only the subset their network supports or add new ones.
       </p>
     </section>
 
@@ -116,7 +116,7 @@
           <img src="assets/figures/fig_architecture.svg?v=4" alt="FIVES architecture showing inputs, inference system, sequence generator, perturbation menu, and isolated faulty switch">
         </div>
         <figcaption>
-          FIVES works in rounds. The inference system updates the suspect set <em>D</em> using the telemetry from every round so far, and the sequence generator then picks the next perturbation from the operator's menu.
+          In each round, the inference system updates the suspect set <em>D</em> using telemetry from all rounds so far, and the sequence generator picks the next perturbation from the operator's menu.
         </figcaption>
       </figure>
     </div>
@@ -129,20 +129,20 @@
         Before every round, the sequence generator therefore works out how each permitted perturbation would divide the current suspects, and scores its efficacy by the number of pairs of suspects it separates. Two suspects count as separated if the outcome we observe would differ depending on which of them is faulty. In the Clos example, draining R1–A2 splits the six core switches into a group of two and a group of four, which separates eight pairs, while rebooting a single core switch separates five.
       </p>
       <p>
-        FIVES then picks the perturbation that separates the most pairs per unit of cost, where the cost accounts for both how long the perturbation takes and how much traffic it disrupts. In practice, probes get used wherever they split the suspects well, since they disturb almost no traffic, and a drain is chosen only if what it reveals is worth the disruption. Operators set how much duration matters relative to disruption, and they can rule out perturbations in sensitive parts of the network altogether. Finding the cheapest sequence overall is NP-hard, but we prove that this greedy rule stays within a logarithmic factor of it.
+        FIVES then picks the perturbation that separates the most pairs per unit cost, where cost combines how long the perturbation takes with how much traffic it disrupts. In practice, FIVES favors probes whenever they split the suspects well, since they disturb almost no traffic, and chooses a link drain only when it separates enough additional suspects to justify the disruption. Operators set how much duration matters relative to disruption, and they can forbid perturbations in sensitive parts of the network altogether. Finding the lowest-cost sequence overall is NP-hard, so FIVES uses this greedy rule, and we prove that this rule stays within a logarithmic factor of the optimal cost.
       </p>
       <p>
-        To update the suspects after a round, FIVES embeds an inference system that can be swapped out. By default it is Bayesian inference, and existing tools such as 007 and NetBouncer can be plugged in as well. Whichever is used, it takes the telemetry from all rounds so far and outputs the likelihood that each candidate is faulty. Looking at all rounds together is what lets FIVES cope with noisy telemetry and with switches that drop only some of their packets. It can learn from a drain that only shifts the failure rate, like the R1–A1 drain above, and it can bring back a suspect that an earlier round made look healthy.
+        To update the suspects after a round, FIVES embeds a pluggable inference system that uses Bayesian inference by default and also supports existing localization tools such as 007 and NetBouncer. Whichever inference engine runs, it takes the telemetry from all rounds so far and outputs the likelihood that each suspect is faulty. Combining all rounds lets FIVES handle noisy telemetry and devices that drop only some of their packets. FIVES can therefore learn from a drain that shifts the failure rate without stopping the failures, as in the R1–A1 drain above, and bring back a suspect that looked healthy in an earlier round.
       </p>
     </section>
 
     <section id="results" class="prose">
       <h2>Results</h2>
       <p>
-        We evaluated FIVES in simulation against two baselines. The first, SmartOp, tries permitted perturbations at random. The second, NetPilot, is adapted from the earlier mitigation system of the same name, and it always picks the cheapest permitted perturbation, breaking ties at random. After each round, both run a pass/fail check and keep only the suspects that are consistent with the answer.
+        We evaluated FIVES in simulation against two baselines. SmartOp selects permitted perturbations at random, while NetPilot, adapted from the earlier mitigation system of the same name, always picks the cheapest permitted perturbation and breaks ties at random. After each round, both baselines run a pass/fail check and keep only the suspects consistent with that outcome.
       </p>
       <p>
-        Across data center networks, random graphs, and wide-area networks, FIVES needs 1.5–4.8&times; fewer perturbations than SmartOp to find a switch that drops all of its packets, and it needs fewer than NetPilot on every network we tested. The gap is widest on Clos networks (left panel below). As they grow from 750 to 6,000 hosts, FIVES stays almost flat at 9.9–12.4 perturbations on average, while NetPilot climbs to 46.7 and SmartOp to 57.1. A Clos network has many parallel paths that share a few switches, so one well-chosen perturbation can rule out suspects on many paths at once.
+        Across data center networks, random graphs, and wide-area networks, FIVES needs 1.5–4.8&times; fewer perturbations than SmartOp to find a switch that drops all of its packets, and it needs fewer than NetPilot on every network we tested. The gap is widest on Clos networks (left panel below), where FIVES stays almost flat at 9.9–12.4 perturbations on average as the network grows from 750 to 6,000 hosts, while NetPilot climbs to 46.7 and SmartOp to 57.1. Because draining a link between a top-of-rack (ToR) switch and an aggregation switch tests an entire group of aggregation and core switches at once, FIVES favors those links on larger networks before testing individual core links, whereas NetPilot and SmartOp spend many rounds on single core links.
       </p>
     </section>
 
@@ -152,23 +152,23 @@
           <img src="assets/figures/fig_results.png?v=2" alt="Average perturbations on Clos networks, campus network, and ML cluster">
         </div>
         <figcaption>
-          Average number of perturbations needed when the faulty switch drops all packets, on Clos networks of 750 to 6,000 hosts (left, 200 trials each) and on the campus network (center, 200 trials), and when it drops 3% of packets on the ML cluster (right, 20 trials). The fractions on the right give the number of trials, out of 20, in which the faulty switch was identified. Error bars are 90% confidence intervals.
+          Average number of perturbations needed when the faulty switch drops all packets, on Clos networks of 750 to 6,000 hosts (left, 200 trials each) and on the campus network (center, 200 trials), and when it drops 3% of packets on the ML cluster (right, 20 trials). The labels in parentheses on the right give how many of the 20 trials identified the faulty switch. Error bars are 90% confidence intervals.
         </figcaption>
       </figure>
     </div>
 
     <section class="prose">
       <p>
-        We also modeled two production networks. On the campus network (center), FIVES needs 3.6 perturbations on average, against 9.2 for NetPilot and 12.5 for SmartOp, and each manual change avoided saves hours.
+        On the modeled campus network (center), FIVES needs 3.6 perturbations on average, compared with 9.2 for NetPilot and 12.5 for SmartOp. Many drains in this network shift only part of the traffic, so the baselines' pass/fail checks rule out no suspects in those rounds, while FIVES still learns from the changed failure rate and avoids manual changes that each take 6–8 hours.
       </p>
       <p>
-        The second is an ML training cluster with 8,192 servers, modeled on Meta's architecture (right). Here the faulty switch drops just 3% of its packets, and if it is a core switch, only about 19 of every 100,000 packets are lost overall. Traffic in this cluster also changes paths dynamically, so a probe cannot be pinned to a failing connection. We therefore permit only drains for selected connections and reboots.
+        On the ML training cluster (right), modeled on Meta's architecture with 8,192 servers and 160 parallel paths between racks, the faulty switch drops 3% of its packets. Since each core switch carries 1/160 of the traffic, a core fault causes about 19 lost packets per 100,000. Because traffic in this cluster changes paths dynamically, a probe cannot be pinned to a failing connection, so we permit only drains for selected connections and switch reboots.
       </p>
       <p>
-        FIVES finds the faulty switch in all 20 trials, with 17.6 perturbations on average. It starts by draining links that each carry 1/16 of the traffic, which tests many suspects at once. NetPilot and SmartOp use 53.0 and 43.2 perturbations on average and still end up at the wrong switch in many runs. They succeed in only 11 and 9 of the 20 trials, as one noisy round is enough for them to rule out the real fault for good. When we give NetPilot the same Bayesian inference as FIVES (NetPilot + Bayes), it succeeds in 17 of 20 trials but needs 77.7 perturbations, 4.4&times; more than FIVES. The reason is that it mostly drains core links, which are far more numerous but each carry only 1/160 of the traffic.
+        FIVES finds the faulty switch in all 20 trials with 17.6 perturbations on average. It begins by draining ToR-to-aggregation links that each carry 1/16 of the traffic, which narrows many suspects at once. NetPilot and SmartOp average 53.0 and 43.2 perturbations, yet isolate the faulty switch in 11 and 9 of the 20 trials and blame a healthy switch in the remaining runs, since a single noisy round can make their pass/fail check rule out the real fault permanently. When paired with the same Bayesian inference as FIVES (NetPilot + Bayes), NetPilot succeeds in 17 of 20 trials but needs 77.7 perturbations, 4.4&times; more than FIVES. Because NetPilot + Bayes chooses among the lowest-cost drains at random, it mostly drains core links, which are far more numerous than ToR-to-aggregation links and each carry 1/160 of the traffic.
       </p>
       <p>
-        Finally, we compared FIVES with the optimal sequence (not shown above). Computing it exactly is feasible only for fault instances with at most 25 suspects. On such instances, across four wide-area networks, the average cost of FIVES is within 6.7% of the optimum.
+        We also compared FIVES against the optimal perturbation sequence (not shown above), which can be computed exactly for fault instances with at most 25 suspects. Across four wide-area networks on instances of that size, the average cost of FIVES stays within 6.7% of the optimum.
       </p>
     </section>
 
@@ -177,13 +177,13 @@
     <section id="usage" class="prose">
       <h2 class="first">Using FIVES in your network</h2>
       <p>
-        FIVES needs two things from you to get started: a description of your network and a description of the problem. The network is a graph of switches and links plus its routing tables, which you can take from device configurations or from a central controller. The problem is whatever the end hosts measured for the failing connections, such as packet drops, retransmissions, and latency. You do not need packet captures at every switch or programmable switches, and switch counters are optional.
+        To get started, FIVES needs your network topology with its routing tables and end-host telemetry for the failing connections. You can export the topology as a graph of switches and links from device configurations or a central controller, and supply whatever end-host metrics you already collect, such as packet drops, retransmissions, and latency. You do not need packet captures at every switch or programmable switches, and switch counters are optional.
       </p>
       <p>
-        Next, you decide what FIVES is allowed to do. You choose which types of perturbations to permit, add your own if you need to, and set what each one costs in time and in disrupted traffic. If you are in the middle of an urgent outage, you can give more weight to time, and if you are running close to capacity, you can give more weight to disruption. Constraints go into the cost as well. If draining a link would leave too little spare capacity, or a switch model has no support for packet mirroring, that perturbation gets an infinite cost and FIVES never selects it.
+        You also choose which types of perturbations FIVES may apply, add custom types if needed, and set each type's cost in time and disrupted traffic. During an urgent outage, you can weight time more heavily, whereas when links run close to capacity, you can weight disruption more heavily. If draining a link would leave too little spare capacity, or if a switch model does not support packet mirroring, you encode that constraint by assigning the perturbation an infinite cost so FIVES never selects it.
       </p>
       <p>
-        We recommend starting in simulation, where you can place a fault in your own topology and see which perturbations FIVES would choose under your constraints. The command below simulates a fault at switch 3 of B4, a wide-area network that ships with the code, and permits probes, drains, and reboots (<code>reset</code>). It prints each perturbation FIVES chooses, along with its cost and the number of suspects left.
+        We recommend starting in simulation, where you can place a fault in your own topology and see which perturbations FIVES would choose under your constraints. The command below simulates a fault at switch 3 of B4, a wide-area network that ships with the code, and permits probes, drains, and reboots (<code>reset</code>). For each round, it prints the chosen perturbation, its combined time-and-disruption cost, and how many suspects remain. A summary line at the end lists the final suspect set and the total modeled perturbation time.
       </p>
       <div class="code-wrap">
         <button class="copy-btn" type="button" data-copy>Copy</button>
@@ -193,7 +193,7 @@
         The Python package, installation steps, and full documentation are on <a href="https://github.com/netarch/FIVES" target="_blank" rel="noopener noreferrer">GitHub</a>.
       </p>
       <p>
-        The same approach may also be useful outside networks. Take a web service where a gateway sends each request to one of several workers, and each worker reads from replicas of a cache and a database. When one replica becomes slow, clients notice that some requests take too long, but they cannot see which worker or replica handled each request, so the replicas look as alike as the core switches in the first figure. The graph is now made of services and the calls between them, and the telemetry is the latency and error rate that clients observe. A perturbation could send test requests to one replica, shift part of its traffic to the others, or take it out of service briefly. A constraint could forbid restarting the primary database, or moving more traffic than the remaining replicas can absorb. So far we have tried this only on a small simulated service, where FIVES found a slow cache replica without restarting any component.
+        The same approach may also be useful beyond networks, for example in a web service where a gateway sends each request to one of several workers, and each worker reads from cache and database replicas. When one replica becomes slow, clients notice that some requests take too long, but they cannot tell which worker or replica served each one, so the replicas look indistinguishable, much like the core switches in the first figure. Here the graph consists of services and the calls between them, and the telemetry is the latency and error rate that clients observe. A perturbation could send test requests to one replica, shift part of its traffic to the others, or take it out of service briefly, while constraints could forbid restarting the primary database or moving more traffic than the remaining replicas can absorb. So far we have tried this only on a small simulated service, where FIVES found a slow cache replica without restarting any component.
       </p>
     </section>
 
@@ -202,7 +202,7 @@
         <div>
           <p>If you would like to try localizing a fault yourself, <a href="./inspector-switch/">Inspector Switch</a> is a simulation game that runs in your browser. You pick each perturbation, and when you get stuck you can ask FIVES which one to try next.</p>
         </div>
-        <a class="cta" href="./inspector-switch/">Play Simulation Game</a>
+        <a class="cta" href="./inspector-switch/">Play Inspector Switch</a>
       </div>
     </section>
 
