@@ -164,11 +164,11 @@ def cmd_localize(args: argparse.Namespace) -> int:
     eff = MultiOutcomeEfficacyEstimator(net)
 
     lam = args.tradeoff_lambda
-    if args.planner == "fives":
+    if args.sequencer == "fives":
         planner = PairSplitPlanner(net, safety, impact, eff, tradeoff_lambda=lam)
-    elif args.planner == "netpilot":
+    elif args.sequencer == "netpilot":
         planner = CheapestFirstOperatorPlanner(net, safety, impact, eff, np.random.default_rng(args.seed + 1), tradeoff_lambda=lam)
-    elif args.planner == "smartop":
+    elif args.sequencer == "smartop":
         planner = RandomSafePlanner(net, safety, np.random.default_rng(args.seed + 1))
     else:
         planner = ExactOptimalPlanner(net, safety, impact, eff, tradeoff_lambda=lam)
@@ -223,7 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     loc.add_argument("--mode", choices=sorted(MODE_DEFAULTS), default="blackhole", help="Failure mode (default: blackhole)")
     loc.add_argument("--drop-prob", type=float, default=None, help="Override fault drop/trigger probability")
     loc.add_argument("--menu", default="standard", help="Preset (standard, all) or comma-separated tokens (probe,drain,reset,mirror,...)")
-    loc.add_argument("--planner", choices=["fives", "netpilot", "smartop", "opt"], default="fives")
+    loc.add_argument("--sequencer", choices=["fives", "netpilot", "smartop", "opt"], default="fives")
     loc.add_argument(
         "--inference",
         choices=["bayesian", "set-reduce", "netbouncer", "007", "score", "set-reduce-likelihood"],
