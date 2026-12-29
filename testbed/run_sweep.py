@@ -1,13 +1,11 @@
-"""Unified Arista testbed sweep runner (`--mode replay` or `--mode hardware [--dry-run]`).
+"""Unified Arista testbed sweep runner (live, or `--dry-run` to only print the switch commands).
 
 Runs FIVES, path-aware Operator (`Operator-PA`), and `Drain-Sweep` across `blackhole`, `silent_drop`,
 and `high_latency` on a testbed topology (default `topologies/fattree_k8_pruned.json`), emitting the
-same per-scenario JSON schema (`tb_<scenario>.json`) in both simulator replay and live/dry-run hardware
-execution so `summarize_testbed.py` and `plot_testbed.py` work identically on either output.
+same per-scenario JSON schema (`tb_<scenario>.json`) in live and dry-run execution, so `summarize_testbed.py` and `plot_testbed.py` work identically on either output.
 
 Usage:
-  python3 run_sweep.py --mode replay --outdir out
-  python3 run_sweep.py --mode hardware [--dry-run] --reps 1 --outdir out_hw
+  python3 run_sweep.py [--dry-run] --reps 1 --outdir out_hw
 """
 import argparse
 from dataclasses import dataclass
@@ -92,7 +90,7 @@ def episode_record(net, host_pairs, pair_rate_gbps: float, culprit: int, scenari
     )
 
 
-def run_scenario(topo: TestbedTopology, mode: str, dry_run: bool, scenario: str, reps: int,
+def run_scenario(topo: TestbedTopology, dry_run: bool, scenario: str, reps: int,
                  flows_per_pair: int, window_s: int, latency_threshold_ms: float,
                  police_mbps: int, shape_kbps: int, outdir: str, out_json: str) -> None:
     os.makedirs(outdir, exist_ok=True)
@@ -116,25 +114,20 @@ def run_scenario(topo: TestbedTopology, mode: str, dry_run: bool, scenario: str,
     pair_rate_gbps = NIC_RATE_GBPS / float(n_remote)
     culprits = sorted({n for pr in tor_pairs for path in base_net.shortest_paths(*pr) for n in path})
 
-    ex = None
-    hw_args = None
-    if mode == "hardware":
-        ex = Executor(dry_run)
-        host_pairs_per_tor = len(host_pairs) // len(tor_pairs)
-        flows_per_host_pair = max(1, flows_per_pair // host_pairs_per_tor)
-        hw_args = _HardwareWindowArgs(
-            workdir=os.path.join(outdir, "hw_work"),
-            scenario=scenario,
-            window_s=window_s,
-            flows=flows_per_host_pair,
-            latency_threshold_ms=latency_threshold_ms,
-        )
-        net = TestbedSystem(base_net, topo, ex, hw_args)
-        if scenario == "silent_drop":
-            for cmd in C.iperf_servers(topo):
-                ex.local(cmd)
-    else:
-        net = base_net
+    ex = Executor(dry_run)
+    host_pairs_per_tor = len(host_pairs) // len(tor_pairs)
+    flows_per_host_pair = max(1, flows_per_pair // host_pairs_per_tor)
+    hw_args = _HardwareWindowArgs(
+        workdir=os.path.join(outdir, "hw_work"),
+        scenario=scenario,
+        window_s=window_s,
+        flows=flows_per_host_pair,
+        latency_threshold_ms=latency_threshold_ms,
+    )
+    net = TestbedSystem(base_net, topo, ex, hw_args)
+    if scenario == "silent_drop":
+        for cmd in C.iperf_servers(topo):
+            ex.local(cmd)
 
     s, imp, eff = SafetyFilter(net), TwoPhaseImpactEstimator(net), MultiOutcomeEfficacyEstimator(net)
     rows = []
@@ -145,14 +138,12 @@ def run_scenario(topo: TestbedTopology, mode: str, dry_run: bool, scenario: str,
         bg = spec.unit_bad_prob(False)
         rec = {"trial": t, "culprit": culprit, "culprit_vrf": culprit_vrf}
 
-        if mode == "hardware":
-            sw, lines = C.fault_inject(topo, culprit_vrf, scenario, police_mbps, shape_kbps)
-            ex.eos_config(sw, "fault_inject", lines)
+        sw, lines = C.fault_inject(topo, culprit_vrf, scenario, police_mbps, shape_kbps)
+        ex.eos_config(sw, "fault_inject", lines)
 
         for scheme in SCHEMES:
-            if mode == "hardware":
-                hw_args.workdir = os.path.join(outdir, "hw_work", f"{scenario}_t{t:03d}_{scheme}")
-                net.window_idx = 0
+            hw_args.workdir = os.path.join(outdir, "hw_work", f"{scenario}_t{t:03d}_{scheme}")
+            net.window_idx = 0
             pl, inf = build_scheme(scheme, net, s, imp, eff, bg, op_seed=1000 + t, tradeoff_lambda=LAMBDA)
             t0 = time.perf_counter()
             res = run_episode(net, spec, pl, inf, imp, np.random.default_rng(900 + t),
@@ -160,16 +151,15 @@ def run_scenario(topo: TestbedTopology, mode: str, dry_run: bool, scenario: str,
             rec[scheme] = episode_record(net, host_pairs, pair_rate_gbps, culprit, scenario, res,
                                          time.perf_counter() - t0)
 
-        if mode == "hardware":
-            sw, lines = C.fault_revert(topo, culprit_vrf, scenario)
-            ex.eos_config(sw, "fault_revert", lines)
+        sw, lines = C.fault_revert(topo, culprit_vrf, scenario)
+        ex.eos_config(sw, "fault_revert", lines)
 
         rows.append(rec)
         summary_msg = {k: (v["steps"], v["final"], v["recall"], round(v["time_s"]), round(v["loss_frac"], 4))
                        for k, v in rec.items() if isinstance(v, dict)}
-        print(f"[{mode}] {scenario} trial={t} culprit={culprit_vrf} {summary_msg}", file=sys.stderr, flush=True)
+        print(f"[{'dry-run' if dry_run else 'hardware'}] {scenario} trial={t} culprit={culprit_vrf} {summary_msg}", file=sys.stderr, flush=True)
 
-    if mode == "hardware" and scenario == "silent_drop":
+    if scenario == "silent_drop":
         ex.local("sudo pkill -x iperf3")
 
     os.makedirs(os.path.dirname(os.path.abspath(out_json)), exist_ok=True)
@@ -181,8 +171,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--topology", default=os.path.join(HERE, "topologies", "fattree_k8_pruned.json"))
     ap.add_argument("--configs", help="EOS config dir for hardware deploy (default: configs/<topology name>)")
-    ap.add_argument("--mode", choices=["replay", "hardware"], default="replay")
-    ap.add_argument("--dry-run", action="store_true", help="hardware mode: print EOS/Linux commands without executing")
+    ap.add_argument("--dry-run", action="store_true", help="print EOS/Linux commands without executing")
     ap.add_argument("--scenario", choices=["all", *SCENARIO_ORDER], default="all")
     ap.add_argument("--reps", type=int, default=3, help="trials per virtual switch per scenario (default: 3)")
     ap.add_argument("--flows", type=int, default=400, help="monitored TCP flows per directed ToR pair (default: 400)")
@@ -197,19 +186,18 @@ def main():
     topo = TestbedTopology.load(args.topology)
     os.makedirs(args.outdir, exist_ok=True)
 
-    if args.mode == "hardware":
-        cfg_dir = args.configs if args.configs is not None else os.path.join(HERE, "configs", topo.name)
-        ex_init = Executor(args.dry_run)
-        deploy(topo, ex_init, _DeployArgs(configs=cfg_dir))
-        for cmd in C.netns_setup(topo):
-            ex_init.local(cmd)
+    cfg_dir = args.configs if args.configs is not None else os.path.join(HERE, "configs", topo.name)
+    ex_init = Executor(args.dry_run)
+    deploy(topo, ex_init, _DeployArgs(configs=cfg_dir))
+    for cmd in C.netns_setup(topo):
+        ex_init.local(cmd)
 
     scenarios = SCENARIO_ORDER if args.scenario == "all" else (args.scenario,)
     assert args.out is None or len(scenarios) == 1, "--out can only be used with a single --scenario"
     for scen in scenarios:
         out_json = args.out if args.out is not None else os.path.join(args.outdir, f"tb_{scen}.json")
         run_scenario(
-            topo=topo, mode=args.mode, dry_run=args.dry_run, scenario=scen, reps=args.reps,
+            topo=topo, dry_run=args.dry_run, scenario=scen, reps=args.reps,
             flows_per_pair=args.flows, window_s=args.window_s, latency_threshold_ms=args.latency_threshold_ms,
             police_mbps=args.police_mbps, shape_kbps=args.shape_kbps, outdir=args.outdir, out_json=out_json,
         )

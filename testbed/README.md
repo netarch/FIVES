@@ -1,8 +1,7 @@
 # FIVES Arista testbed
 
 Tools to build a virtual Clos fabric on two Arista 7280 switches, inject faults, apply FIVES
-perturbations, and run FIVES localization sweeps (either replayed in the simulator or live on the
-hardware) with automatic summarization and plot generation.
+perturbations, and run FIVES localization sweeps on the hardware with automatic summarization and plot generation.
 
 | File | Purpose |
 |---|---|
@@ -14,7 +13,7 @@ hardware) with automatic summarization and plot generation.
 | `genconfig.py` | topology JSON -> `configs/<name>/{alice,bob}.config` + `wiring.txt` (port map) |
 | `tb.py` | deploy configs, set up host netns, run traffic, inject/revert faults, drain links, mirror, probe |
 | `run_trial.py` | one localization trial on the hardware (`FIVES`, `Operator-PA`, or `Drain-Sweep`), logged to JSON |
-| `run_sweep.py` | full 3-scenario x 3-scheme sweep (`--mode replay` or `--mode hardware [--dry-run]`) |
+| `run_sweep.py` | full 3-scenario x 3-scheme sweep (`--dry-run` prints the commands only) |
 | `summarize_testbed.py` | compute means + 90% CIs (`tb_summary.json` and `tb_table.md`) |
 | `plot_testbed.py` | generate vector PDF + PNG plots (`testbed-{steps,time,loss}.{pdf,png}`) |
 | `fivestb/` | small library: topology/port/route model, EOS + Linux command builders, executor |
@@ -25,19 +24,16 @@ hardware) with automatic summarization and plot generation.
 From the repository root (or `./run_all.sh` inside `testbed/`):
 
 ```bash
-# Simulator replay (default: k=8 pruned Clos, 26 VRFs x 3 reps = 78 trials/scenario) + summary + plots
-./testbed/run_all.sh
-
 # Preview every SSH/EOS/netns command of the full hardware pipeline without touching switches
-./testbed/run_all.sh --mode hardware --dry-run --reps 1 --outdir testbed/out_hw_dry
+./testbed/run_all.sh --dry-run --reps 1 --outdir testbed/out_hw_dry
 
 # Live hardware sweep on alice and bob
-./testbed/run_all.sh --mode hardware --reps 3
+./testbed/run_all.sh --reps 3
 ```
 
 Outputs are written to `testbed/out/` by default (gitignored; override with `--outdir <dir>`):
 `tb_{blackhole,silent_drop,high_latency}.json`, `tb_summary.json`, `tb_table.md`, and
-`testbed-{steps,time,loss}.{pdf,png}` (plus `hardware_commands.log` in `--mode hardware`).
+`testbed-{steps,time,loss}.{pdf,png}` (plus `hardware_commands.log`).
 
 ## Hardware
 

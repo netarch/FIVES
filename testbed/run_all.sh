@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # End-to-end FIVES Arista testbed pipeline:
 #   1) Generate pruned k-ary FatTree topology JSON + alice/bob EOS configs + wiring.txt
-#   2) Run all three fault scenarios (blackhole, silent_drop, high_latency) in replay or hardware mode
+#   2) Run all three fault scenarios (blackhole, silent_drop, high_latency) on the switches
 #   3) Summarize trials into tb_summary.json + tb_table.md (90% CIs)
 #   4) Render publication vector PDFs + PNGs (testbed-steps, testbed-time, testbed-loss)
 #
 # Usage (from repo root or inside testbed/):
 #   ./testbed/run_all.sh
-#   ./testbed/run_all.sh --mode hardware --dry-run --reps 1
-#   ./testbed/run_all.sh --mode hardware --reps 3 --outdir testbed/out_hw
+#   ./testbed/run_all.sh --dry-run --reps 1
+#   ./testbed/run_all.sh --reps 3 --outdir testbed/out_hw
 set -euo pipefail
 
 CALLER_PWD="$(pwd)"
 TESTBED_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$TESTBED_DIR/.." && pwd)"
 
-MODE="${MODE:-replay}"
 DRY_RUN="${DRY_RUN:-0}"
 K="${K:-8}"
 PORTS_PER_SWITCH="${PORTS_PER_SWITCH:-48}"
@@ -26,7 +25,6 @@ OUTDIR="${OUTDIR:-$TESTBED_DIR/out}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --mode) MODE="$2"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --k) K="$2"; shift 2 ;;
     --ports-per-switch) PORTS_PER_SWITCH="$2"; shift 2 ;;
@@ -75,43 +73,21 @@ echo "[1/4] Generating ${TOPO_NAME} topology and EOS configs..."
   --genconfig \
   --config-outdir "$CFG_DIR"
 
-echo "[2/4] Running scenarios (mode=${MODE}, dry_run=${DRY_RUN}, k=${K}, reps=${REPS}, flows=${FLOWS})..."
-if [[ "$MODE" == "replay" ]]; then
-  pids=()
-  for scen in blackhole silent_drop high_latency; do
-    "$PYTHON" "$TESTBED_DIR/run_sweep.py" \
-      --topology "$TOPO_JSON" \
-      --mode replay \
-      --scenario "$scen" \
-      --reps "$REPS" \
-      --flows "$FLOWS" \
-      --outdir "$OUTDIR" \
-      2>"$OUTDIR/log_${scen}.txt" &
-    pids+=("$!")
-  done
-  for pid in "${pids[@]}"; do
-    wait "$pid"
-  done
-elif [[ "$MODE" == "hardware" ]]; then
-  hw_flags=()
-  if [[ "$DRY_RUN" == "1" ]]; then
-    hw_flags+=(--dry-run)
-  fi
-  "$PYTHON" "$TESTBED_DIR/run_sweep.py" \
-    --topology "$TOPO_JSON" \
-    --configs "$CFG_DIR" \
-    --mode hardware \
-    "${hw_flags[@]}" \
-    --scenario all \
-    --reps "$REPS" \
-    --flows "$FLOWS" \
-    --window-s "$WINDOW_S" \
-    --outdir "$OUTDIR" \
-    >"$OUTDIR/hardware_commands.log" 2>"$OUTDIR/log_hardware.txt"
-else
-  echo "Invalid --mode '$MODE' (expected replay or hardware)" >&2
-  exit 2
+echo "[2/4] Running scenarios (dry_run=${DRY_RUN}, k=${K}, reps=${REPS}, flows=${FLOWS})..."
+hw_flags=()
+if [[ "$DRY_RUN" == "1" ]]; then
+  hw_flags+=(--dry-run)
 fi
+"$PYTHON" "$TESTBED_DIR/run_sweep.py" \
+  --topology "$TOPO_JSON" \
+  --configs "$CFG_DIR" \
+  "${hw_flags[@]}" \
+  --scenario all \
+  --reps "$REPS" \
+  --flows "$FLOWS" \
+  --window-s "$WINDOW_S" \
+  --outdir "$OUTDIR" \
+  >"$OUTDIR/hardware_commands.log" 2>"$OUTDIR/log_hardware.txt"
 
 echo "[3/4] Summarizing trials -> $OUTDIR/{tb_summary.json,tb_table.md}"
 "$PYTHON" "$TESTBED_DIR/summarize_testbed.py" --indir "$OUTDIR" --outdir "$OUTDIR"

@@ -37,7 +37,7 @@ from fivestb.executor import Executor  # noqa: E402
 from fivestb.topology import TestbedTopology  # noqa: E402
 
 MSS_BYTES = 1448
-# Offline (dry-run) fault parameters: same as the simulator replay.
+# Offline (dry-run) fault parameters: same as in the simulator.
 DRY_RUN_SPECS = {
     "blackhole": dict(mode=FailureMode.BLACKHOLE, drop_prob=1.0, bg_noise_prob=1.0e-6),
     "silent_drop": dict(mode=FailureMode.SILENT_DROP, drop_prob=0.03, bg_noise_prob=1.0e-4),
