@@ -190,7 +190,7 @@ def cmd_localize(args: argparse.Namespace) -> int:
 
     pair_str = ", ".join(f"{_node_label(net, s)}->{_node_label(net, d)}" for s, d in pairs)
     print(f"Topology: {net.name} | Fault: {_node_label(net, fault)} ({args.mode}) | Pairs: {pair_str}")
-    print(f"Planner: {planner.name} | Inference: {args.inference} | Menu: {','.join(sorted(menu))} | lambda={lam}")
+    print(f"Sequencer: {planner.name} | Inference: {args.inference} | Menu: {','.join(sorted(menu))} | lambda={lam}")
     print()
     print(f"{'Round':>5}  {'Perturbation':<38}  {'Cost':>7}  {'Suspects':>8}")
     print(f"{'-'*5}  {'-'*38}  {'-'*7}  {'-'*8}")

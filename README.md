@@ -26,7 +26,7 @@ python -m fives localize --topology B4 --fault 3 --menu probe,drain,reset --seed
 
 ```text
 Topology: B4 | Fault: sw-3(3) (blackhole) | Pairs: sw-4(4)->sw-8(8)
-Planner: FIVES(k=1) | Inference: bayesian | Menu: drain,probe,reset | lambda=0.5
+Sequencer: FIVES(k=1) | Inference: bayesian | Menu: drain,probe,reset | lambda=0.5
 
 Round  Perturbation                               Cost  Suspects
 -----  --------------------------------------  -------  --------
