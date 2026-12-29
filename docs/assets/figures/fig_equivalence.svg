@@ -21,7 +21,7 @@
   <text x="64" y="264" class="muted" font-size="12.5" font-weight="600" text-anchor="end">ToR</text>
   <text x="64" y="302" class="muted" font-size="12.5" font-weight="600" text-anchor="end">Hosts</text>
 
-  <!-- Equivalence class dashed box -->
+  <!-- Suspect switches dashed box -->
   <rect x="116" y="54" width="628" height="68" rx="16" fill="#FFFFFF" stroke="#E37400" stroke-width="2" stroke-dasharray="6 5"/>
   <text x="430" y="34" class="lbl" font-size="14" font-weight="700" text-anchor="middle" style="fill:#B06000">Indistinguishable core switches (C1–C6)</text>
 
@@ -66,7 +66,7 @@
   <!-- Agg switches -->
   <g>
     <rect x="147" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.5"/><text x="175" y="182" class="sw">A1</text>
-    <rect x="227" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#D93025" stroke-width="1.6"/><text x="255" y="182" class="sw">A2</text>
+    <rect x="227" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.5"/><text x="255" y="182" class="sw">A2</text>
     <rect x="307" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="335" y="182" class="sw">A3</text>
     <rect x="497" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.5"/><text x="525" y="182" class="sw">A4</text>
     <rect x="577" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.5"/><text x="605" y="182" class="sw">A5</text>
@@ -95,10 +95,12 @@
   </g>
 
   <!-- Inline legend -->
-  <g transform="translate(298, 300)">
+  <g transform="translate(242, 300)">
     <rect x="0" y="-8" width="16" height="16" rx="4" fill="#D93025"/>
     <text x="23" y="4" class="muted" font-size="12">Faulty switch (C3)</text>
-    <line x1="150" y1="0" x2="176" y2="0" stroke="#1E8E3E" stroke-width="2.8"/>
-    <text x="184" y="4" class="muted" font-size="12">Healthy path</text>
+    <line x1="146" y1="0" x2="170" y2="0" stroke="#D93025" stroke-width="2.8"/>
+    <text x="177" y="4" class="muted" font-size="12">Failing path</text>
+    <line x1="266" y1="0" x2="290" y2="0" stroke="#1E8E3E" stroke-width="2.8"/>
+    <text x="297" y="4" class="muted" font-size="12">Healthy path</text>
   </g>
 </svg>

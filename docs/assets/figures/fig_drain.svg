@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 340" width="1640" height="680" fill="none" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+  <defs>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1E8E3E"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D93025"/>
+    </marker>
+    <style>
+      .lbl { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; fill: #202124; }
+      .muted { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; fill: #5F6368; }
+      .sw { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 13px; fill: #202124; text-anchor: middle; dominant-baseline: central; }
+    </style>
+  </defs>
+
+  <rect width="820" height="340" rx="12" fill="#F8F9FA"/>
+
+  <!-- Tier labels -->
+  <text x="64" y="88" class="muted" font-size="12.5" font-weight="600" text-anchor="end">Core</text>
+  <text x="64" y="182" class="muted" font-size="12.5" font-weight="600" text-anchor="end">Agg.</text>
+  <text x="64" y="264" class="muted" font-size="12.5" font-weight="600" text-anchor="end">ToR</text>
+  <text x="64" y="302" class="muted" font-size="12.5" font-weight="600" text-anchor="end">Hosts</text>
+
+  <!-- Remaining suspects dashed box -->
+  <rect x="334" y="54" width="192" height="68" rx="16" fill="#FFFFFF" stroke="#E37400" stroke-width="2" stroke-dasharray="6 5"/>
+  <text x="430" y="34" class="lbl" font-size="14" font-weight="700" text-anchor="middle" style="fill:#B06000">Failures stop, so the fault is at C3 or C4</text>
+
+  <!-- Background Clos links -->
+  <g stroke="#DADCE0" stroke-width="1.6">
+    <!-- ToR-L (175, 255, 335) to Agg-L (175, 255, 335) -->
+    <line x1="175" y1="248" x2="175" y2="198"/><line x1="175" y1="248" x2="255" y2="198"/><line x1="175" y1="248" x2="335" y2="198"/>
+    <line x1="255" y1="248" x2="175" y2="198"/><line x1="255" y1="248" x2="255" y2="198"/><line x1="255" y1="248" x2="335" y2="198"/>
+    <line x1="335" y1="248" x2="175" y2="198"/><line x1="335" y1="248" x2="255" y2="198"/><line x1="335" y1="248" x2="335" y2="198"/>
+    <!-- ToR-R (525, 605, 685) to Agg-R (525, 605, 685) -->
+    <line x1="525" y1="248" x2="525" y2="198"/><line x1="525" y1="248" x2="605" y2="198"/><line x1="525" y1="248" x2="685" y2="198"/>
+    <line x1="605" y1="248" x2="525" y2="198"/><line x1="605" y1="248" x2="605" y2="198"/><line x1="605" y1="248" x2="685" y2="198"/>
+    <line x1="685" y1="248" x2="525" y2="198"/><line x1="685" y1="248" x2="605" y2="198"/><line x1="685" y1="248" x2="685" y2="198"/>
+    <!-- Agg to Core (175,277,379,481,583,685) -->
+    <line x1="175" y1="166" x2="175" y2="104"/><line x1="175" y1="166" x2="277" y2="104"/>
+    <line x1="255" y1="166" x2="379" y2="104"/><line x1="255" y1="166" x2="481" y2="104"/>
+    <line x1="335" y1="166" x2="583" y2="104"/><line x1="335" y1="166" x2="685" y2="104"/>
+    <line x1="525" y1="166" x2="175" y2="104"/><line x1="525" y1="166" x2="481" y2="104"/>
+    <line x1="605" y1="166" x2="277" y2="104"/><line x1="605" y1="166" x2="379" y2="104"/>
+    <line x1="685" y1="166" x2="583" y2="104"/><line x1="685" y1="166" x2="685" y2="104"/>
+  </g>
+
+  <!-- Traffic after draining R1-A2: C1, C2, C5, C6 only -->
+  <line x1="175" y1="248" x2="255" y2="198" stroke="#F8F9FA" stroke-width="4"/>
+  <polyline points="175,248 175,198 175,166 175,104 525,166 525,198 685,248" stroke="#1E8E3E" stroke-width="2.4" stroke-linejoin="round" opacity="0.85"/>
+  <polyline points="175,248 175,198 175,166 277,104 605,166 605,198 685,248" stroke="#1E8E3E" stroke-width="2.4" stroke-linejoin="round" opacity="0.85"/>
+  <polyline points="175,248 335,198 335,166 583,104 685,166 685,198 685,248" stroke="#1E8E3E" stroke-width="2.4" stroke-linejoin="round" opacity="0.85"/>
+  <polyline points="175,248 335,198 335,166 685,104 685,166 685,198 685,248" stroke="#1E8E3E" stroke-width="2.4" stroke-linejoin="round" opacity="0.85"/>
+  <line x1="175" y1="248" x2="255" y2="198" stroke="#D93025" stroke-width="2.4" stroke-dasharray="5 5"/>
+  <path d="M 209 217 L 221 229 M 221 217 L 209 229" stroke="#D93025" stroke-width="3" stroke-linecap="round"/>
+  <!-- Core switches -->
+  <g>
+    <rect x="147" y="72" width="56" height="32" rx="8" fill="#E6F4EA" stroke="#1E8E3E" stroke-width="1.8"/><text x="175" y="88" class="sw">C1</text>
+    <rect x="249" y="72" width="56" height="32" rx="8" fill="#E6F4EA" stroke="#1E8E3E" stroke-width="1.8"/><text x="277" y="88" class="sw">C2</text>
+    <rect x="351" y="72" width="56" height="32" rx="8" fill="#FEEFC3" stroke="#E37400" stroke-width="2"/><text x="379" y="88" class="sw">C3</text>
+    <rect x="453" y="72" width="56" height="32" rx="8" fill="#FEEFC3" stroke="#E37400" stroke-width="2"/><text x="481" y="88" class="sw">C4</text>
+    <rect x="555" y="72" width="56" height="32" rx="8" fill="#E6F4EA" stroke="#1E8E3E" stroke-width="1.8"/><text x="583" y="88" class="sw">C5</text>
+    <rect x="657" y="72" width="56" height="32" rx="8" fill="#E6F4EA" stroke="#1E8E3E" stroke-width="1.8"/><text x="685" y="88" class="sw">C6</text>
+  </g>
+
+  <!-- Agg switches -->
+  <g>
+    <rect x="147" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="175" y="182" class="sw">A1</text>
+    <rect x="227" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.5"/><text x="255" y="182" class="sw">A2</text>
+    <rect x="307" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="335" y="182" class="sw">A3</text>
+    <rect x="497" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="525" y="182" class="sw">A4</text>
+    <rect x="577" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="605" y="182" class="sw">A5</text>
+    <rect x="657" y="166" width="56" height="32" rx="8" fill="#FFFFFF" stroke="#1E8E3E" stroke-width="1.6"/><text x="685" y="182" class="sw">A6</text>
+  </g>
+
+  <!-- ToR switches -->
+  <g>
+    <rect x="147" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#5F6368" stroke-width="1.6"/><text x="175" y="263" class="sw">R1</text>
+    <rect x="227" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.4"/><text x="255" y="263" class="sw">R2</text>
+    <rect x="307" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.4"/><text x="335" y="263" class="sw">R3</text>
+    <rect x="497" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.4"/><text x="525" y="263" class="sw">R4</text>
+    <rect x="577" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#BDC1C6" stroke-width="1.4"/><text x="605" y="263" class="sw">R5</text>
+    <rect x="657" y="248" width="56" height="30" rx="7" fill="#FFFFFF" stroke="#5F6368" stroke-width="1.6"/><text x="685" y="263" class="sw">R6</text>
+  </g>
+
+  <!-- Hosts -->
+  <g>
+    <line x1="175" y1="278" x2="175" y2="290" stroke="#5F6368" stroke-width="1.6"/>
+    <rect x="147" y="290" width="56" height="22" rx="6" fill="#1A73E8"/>
+    <text x="175" y="301" class="sw" style="fill:#FFFFFF;font-size:11.5px">src</text>
+
+    <line x1="685" y1="278" x2="685" y2="290" stroke="#5F6368" stroke-width="1.6"/>
+    <rect x="657" y="290" width="56" height="22" rx="6" fill="#E37400"/>
+    <text x="685" y="301" class="sw" style="fill:#FFFFFF;font-size:11.5px">dest</text>
+  </g>
+
+  <!-- Inline legend -->
+  <g transform="translate(298, 300)">
+    <line x1="-6" y1="0" x2="20" y2="0" stroke="#D93025" stroke-width="2.4" stroke-dasharray="5 5"/>
+    <text x="23" y="4" class="muted" font-size="12">Drained link (R1–A2)</text>
+    <line x1="162" y1="0" x2="188" y2="0" stroke="#1E8E3E" stroke-width="2.8"/>
+    <text x="196" y="4" class="muted" font-size="12">Traffic path</text>
+  </g>
+</svg>
