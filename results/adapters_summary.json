@@ -1,0 +1,563 @@
+{
+ "blackhole": {
+  "Clos-K10": {
+   "Single-fault": {
+    "steps": 9.965,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 40.185
+   },
+   "NetBouncer": {
+    "steps": 9.9,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 39.765
+   },
+   "007": {
+    "steps": 12.72,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 60.7175
+   },
+   "SCORE": {
+    "steps": 14.515,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 87.46
+   },
+   "Set-reduce": {
+    "steps": 14.5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 87.1875
+   }
+  },
+  "Clos-K14": {
+   "Single-fault": {
+    "steps": 11.93,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 54.955
+   },
+   "NetBouncer": {
+    "steps": 11.93,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 54.955
+   },
+   "007": {
+    "steps": 15.36,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 81.425
+   },
+   "SCORE": {
+    "steps": 15.66,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 98.5075
+   },
+   "Set-reduce": {
+    "steps": 15.7,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 98.73
+   }
+  },
+  "RRG-K14": {
+   "Single-fault": {
+    "steps": 3.56,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 13.3575
+   },
+   "NetBouncer": {
+    "steps": 3.56,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 13.3575
+   },
+   "007": {
+    "steps": 6.29,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 26.48
+   },
+   "SCORE": {
+    "steps": 10.34,
+    "precision": 0.9625,
+    "recall": 1.0,
+    "exact": 0.925,
+    "time": 123.9175
+   },
+   "Set-reduce": {
+    "steps": 9.765,
+    "precision": 0.99,
+    "recall": 1.0,
+    "exact": 0.98,
+    "time": 54.2875
+   }
+  },
+  "B4": {
+   "Single-fault": {
+    "steps": 2.31,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 20.775
+   },
+   "NetBouncer": {
+    "steps": 2.31,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 20.775
+   },
+   "007": {
+    "steps": 4.945,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 40.415
+   },
+   "SCORE": {
+    "steps": 7.56,
+    "precision": 0.9941666666666668,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 104.5675
+   },
+   "Set-reduce": {
+    "steps": 7.28,
+    "precision": 0.9941666666666668,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 73.0675
+   }
+  },
+  "UsCarrier": {
+   "Single-fault": {
+    "steps": 3.555,
+    "precision": 0.9775,
+    "recall": 1.0,
+    "exact": 0.955,
+    "time": 16.44
+   },
+   "NetBouncer": {
+    "steps": 3.555,
+    "precision": 0.9775,
+    "recall": 1.0,
+    "exact": 0.955,
+    "time": 16.44
+   },
+   "007": {
+    "steps": 8.79,
+    "precision": 0.9091666666666669,
+    "recall": 1.0,
+    "exact": 0.84,
+    "time": 117.9625
+   },
+   "SCORE": {
+    "steps": 9.53,
+    "precision": 0.8677083333333335,
+    "recall": 0.995,
+    "exact": 0.785,
+    "time": 182.85
+   },
+   "Set-reduce": {
+    "steps": 9.305,
+    "precision": 0.8895833333333334,
+    "recall": 0.995,
+    "exact": 0.825,
+    "time": 168.29
+   }
+  }
+ },
+ "silent_drop": {
+  "Clos-K10": {
+   "Single-fault": {
+    "steps": 6.54,
+    "precision": 0.995,
+    "recall": 0.995,
+    "exact": 0.995,
+    "time": 127.975
+   },
+   "NetBouncer": {
+    "steps": 6.705,
+    "precision": 0.97,
+    "recall": 0.97,
+    "exact": 0.97,
+    "time": 130.615
+   },
+   "007": {
+    "steps": 14.29,
+    "precision": 0.9276900801900801,
+    "recall": 1.0,
+    "exact": 0.895,
+    "time": 311.765
+   },
+   "SCORE": {
+    "steps": 10.81,
+    "precision": 0.995,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 236.27
+   },
+   "Set-reduce": {
+    "steps": 10.91,
+    "precision": 0.9875,
+    "recall": 0.995,
+    "exact": 0.98,
+    "time": 238.0
+   }
+  },
+  "Clos-K14": {
+   "Single-fault": {
+    "steps": 8.385,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 183.365
+   },
+   "NetBouncer": {
+    "steps": 9.06,
+    "precision": 0.93,
+    "recall": 0.93,
+    "exact": 0.93,
+    "time": 196.34
+   },
+   "007": {
+    "steps": 17.585,
+    "precision": 0.9236648860398863,
+    "recall": 0.995,
+    "exact": 0.895,
+    "time": 399.44
+   },
+   "SCORE": {
+    "steps": 14.03,
+    "precision": 0.9875,
+    "recall": 1.0,
+    "exact": 0.975,
+    "time": 335.075
+   },
+   "Set-reduce": {
+    "steps": 14.47,
+    "precision": 0.9775,
+    "recall": 0.99,
+    "exact": 0.965,
+    "time": 343.805
+   }
+  },
+  "RRG-K14": {
+   "Single-fault": {
+    "steps": 4.6,
+    "precision": 0.99,
+    "recall": 0.99,
+    "exact": 0.99,
+    "time": 76.8
+   },
+   "NetBouncer": {
+    "steps": 4.57,
+    "precision": 0.99,
+    "recall": 0.99,
+    "exact": 0.99,
+    "time": 76.32
+   },
+   "007": {
+    "steps": 8.875,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 200.93
+   },
+   "SCORE": {
+    "steps": 10.1,
+    "precision": 0.9825,
+    "recall": 1.0,
+    "exact": 0.965,
+    "time": 257.71
+   },
+   "Set-reduce": {
+    "steps": 9.38,
+    "precision": 0.995,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 193.595
+   }
+  },
+  "B4": {
+   "Single-fault": {
+    "steps": 3.095,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 65.04
+   },
+   "NetBouncer": {
+    "steps": 3.085,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 64.815
+   },
+   "007": {
+    "steps": 5.705,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 147.4
+   },
+   "SCORE": {
+    "steps": 7.415,
+    "precision": 0.995,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 211.6
+   },
+   "Set-reduce": {
+    "steps": 7.155,
+    "precision": 0.9975,
+    "recall": 1.0,
+    "exact": 0.995,
+    "time": 188.8
+   }
+  },
+  "UsCarrier": {
+   "Single-fault": {
+    "steps": 4.185,
+    "precision": 0.98,
+    "recall": 1.0,
+    "exact": 0.96,
+    "time": 74.23
+   },
+   "NetBouncer": {
+    "steps": 4.25,
+    "precision": 0.98,
+    "recall": 1.0,
+    "exact": 0.96,
+    "time": 75.11
+   },
+   "007": {
+    "steps": 12.945,
+    "precision": 0.9066666666666668,
+    "recall": 1.0,
+    "exact": 0.83,
+    "time": 377.625
+   },
+   "SCORE": {
+    "steps": 11.115,
+    "precision": 0.803371212121212,
+    "recall": 0.99,
+    "exact": 0.665,
+    "time": 315.38
+   },
+   "Set-reduce": {
+    "steps": 10.91,
+    "precision": 0.813371212121212,
+    "recall": 0.99,
+    "exact": 0.685,
+    "time": 301.28
+   }
+  }
+ },
+ "high_latency": {
+  "Clos-K10": {
+   "Single-fault": {
+    "steps": 7.025,
+    "precision": 0.99,
+    "recall": 0.99,
+    "exact": 0.99,
+    "time": 93.80931956395618
+   },
+   "NetBouncer": {
+    "steps": 7.005,
+    "precision": 0.99,
+    "recall": 0.99,
+    "exact": 0.99,
+    "time": 93.56714749992369
+   },
+   "007": {
+    "steps": 16.67,
+    "precision": 0.9788471861471862,
+    "recall": 1.0,
+    "exact": 0.975,
+    "time": 235.03445004034495
+   },
+   "SCORE": {
+    "steps": 12.28,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 181.87768198521337
+   },
+   "Set-reduce": {
+    "steps": 12.255,
+    "precision": 0.9851388888888889,
+    "recall": 0.99,
+    "exact": 0.985,
+    "time": 181.41831528596293
+   }
+  },
+  "Clos-K14": {
+   "Single-fault": {
+    "steps": 8.05,
+    "precision": 0.995,
+    "recall": 0.995,
+    "exact": 0.995,
+    "time": 111.72955312116409
+   },
+   "NetBouncer": {
+    "steps": 7.985,
+    "precision": 0.995,
+    "recall": 0.995,
+    "exact": 0.995,
+    "time": 111.3080143578812
+   },
+   "007": {
+    "steps": 16.955,
+    "precision": 0.9829049719326384,
+    "recall": 1.0,
+    "exact": 0.98,
+    "time": 251.43866266397453
+   },
+   "SCORE": {
+    "steps": 14.135,
+    "precision": 0.9754545454545455,
+    "recall": 1.0,
+    "exact": 0.975,
+    "time": 222.74570618137204
+   },
+   "Set-reduce": {
+    "steps": 14.58,
+    "precision": 0.9679545454545453,
+    "recall": 1.0,
+    "exact": 0.96,
+    "time": 229.94498521099882
+   }
+  },
+  "RRG-K14": {
+   "Single-fault": {
+    "steps": 3.55,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 44.08323387462214
+   },
+   "NetBouncer": {
+    "steps": 3.51,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 43.36391231774253
+   },
+   "007": {
+    "steps": 6.815,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 111.17789104148237
+   },
+   "SCORE": {
+    "steps": 10.155,
+    "precision": 0.9625,
+    "recall": 1.0,
+    "exact": 0.925,
+    "time": 198.06929141985242
+   },
+   "Set-reduce": {
+    "steps": 9.45,
+    "precision": 0.9775,
+    "recall": 1.0,
+    "exact": 0.955,
+    "time": 133.5795383953327
+   }
+  },
+  "B4": {
+   "Single-fault": {
+    "steps": 2.6,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 46.837503751335944
+   },
+   "NetBouncer": {
+    "steps": 2.62,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 47.07967581536844
+   },
+   "007": {
+    "steps": 5.645,
+    "precision": 1.0,
+    "recall": 1.0,
+    "exact": 1.0,
+    "time": 111.59686618522727
+   },
+   "SCORE": {
+    "steps": 7.91,
+    "precision": 0.98875,
+    "recall": 1.0,
+    "exact": 0.985,
+    "time": 180.19079453636007
+   },
+   "Set-reduce": {
+    "steps": 7.695,
+    "precision": 0.9925,
+    "recall": 1.0,
+    "exact": 0.99,
+    "time": 148.5918354260054
+   }
+  },
+  "UsCarrier": {
+   "Single-fault": {
+    "steps": 3.735,
+    "precision": 0.9875,
+    "recall": 1.0,
+    "exact": 0.975,
+    "time": 47.933981338857706
+   },
+   "NetBouncer": {
+    "steps": 3.745,
+    "precision": 0.9875,
+    "recall": 1.0,
+    "exact": 0.975,
+    "time": 48.05506737087395
+   },
+   "007": {
+    "steps": 10.115,
+    "precision": 0.93,
+    "recall": 1.0,
+    "exact": 0.875,
+    "time": 233.88842848457205
+   },
+   "SCORE": {
+    "steps": 9.21,
+    "precision": 0.8970833333333332,
+    "recall": 0.995,
+    "exact": 0.825,
+    "time": 238.11984785413281
+   },
+   "Set-reduce": {
+    "steps": 9.055,
+    "precision": 0.9195833333333334,
+    "recall": 0.995,
+    "exact": 0.87,
+    "time": 230.25575200910717
+   }
+  }
+ }
+}
