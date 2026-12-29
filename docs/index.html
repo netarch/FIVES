@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FIVES: Fault Inference via Equivalence Separation</title>
+  <meta name="description" content="FIVES isolates silent network faults within indistinguishable equivalence classes through iterative, active perturbations that balance localization time and traffic disruption.">
+  <link rel="icon" type="image/svg+xml" href="assets/fives_icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="container">
+    <div class="hero-brand">
+      <img src="assets/fives_icon.svg" alt="FIVES icon" class="hero-icon">
+      <h1>FIVES</h1>
+    </div>
+    <p class="subtitle">Fault Inference via Equivalence Separation</p>
+    <div class="authors">
+      <a class="author" href="https://rahulbothra.com/" target="_blank" rel="noopener noreferrer">
+        <img src="assets/authors/rahul.jpg" alt="Rahul Bothra" width="84" height="84">
+        <span>Rahul Bothra</span>
+      </a>
+      <a class="author" href="https://vipulharsh.github.io/" target="_blank" rel="noopener noreferrer">
+        <img src="assets/authors/vipul.jpg" alt="Vipul Harsh" width="84" height="84">
+        <span>Vipul Harsh</span>
+      </a>
+      <a class="author" href="https://pbg.cs.illinois.edu/" target="_blank" rel="noopener noreferrer">
+        <img src="assets/authors/brighten.jpg" alt="Brighten Godfrey" width="84" height="84">
+        <span>Brighten Godfrey</span>
+      </a>
+    </div>
+    <nav class="links" aria-label="Project links">
+      <a class="btn" href="https://github.com/netarch/FIVES" target="_blank" rel="noopener noreferrer">Code (GitHub)</a>
+      <a class="btn" href="./inspector-switch/">Play Inspector Switch</a>
+      <a class="btn btn-secondary" href="#usage">How to Use</a>
+      <a class="btn btn-secondary" href="#results">Results</a>
+      <a class="btn btn-secondary" href="#citation">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section style="padding-top: 8px;">
+    <div class="container">
+      <div class="tldr">
+        FIVES isolates silent network faults inside indistinguishable suspect sets through iterative, active perturbations—choosing each probe, drain, or mirror to separate the most suspects per unit cost of time and disruption.
+      </div>
+      <figure class="teaser">
+        <img src="clos_symmetry.png" alt="Clos topology where core switches C1 through C6 form an equivalence class with C3 as a hidden black hole">
+        <figcaption>
+          A packet black hole at core switch C3 produces the same end-host observations as a fault at any of C1–C6 because flows follow unknown equal-cost paths. Passive localization tools cannot narrow this equivalence class further without perturbing the network.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="abstract">
+    <div class="container prose">
+      <h2>Abstract</h2>
+      <p>
+        Failures in large-scale systems continue to violate service-level objectives and cause major outages. Operators collect telemetry and run fault inference tools to localize failures quickly, but limited visibility along shared or symmetric parallel paths leaves multiple switches looking identical. When that happens, operators resort to manual operations—draining links, sending probes, changing routes, or rebooting switches—until the faulty device stands out, which is ad-hoc, disruptive, and slow.
+      </p>
+      <p>
+        FIVES formalizes and automates this process as iterative, active fault localization within equivalence classes. In each round, it picks a single temporary perturbation from an operator-supplied menu to maximize suspect separation per unit cost, updates the suspect set with Bayesian inference over the resulting telemetry, reverts the change, and repeats until the fault is isolated. Across datacenter, WAN, campus, and ML-cluster evaluations, FIVES uses 1.5–4.8&times; fewer perturbations than a random safe-perturbation baseline (SmartOp) while improving accuracy and cutting disruption.
+      </p>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="design">
+    <div class="container">
+      <h2>How FIVES Works</h2>
+      <div class="prose">
+        <p>
+          FIVES takes the network topology, end-host telemetry for degraded flows, and an operator-defined menu of permitted perturbations with their costs and constraints (forbidden actions carry infinite cost). Each round runs two steps: the <strong>inference system</strong> updates the suspect set using all completed rounds (defaulting to multi-round Bayesian inference, with adapters for NetBouncer, 007, SCORE, and set-reduce), and the <strong>perturbation sequence generator</strong> picks the permitted perturbation that separates the most suspect pairs per unit cost of duration and live-traffic disruption.
+        </p>
+      </div>
+      <figure class="arch">
+        <img src="assets/system_diagram.png" alt="FIVES architecture showing inputs, inference system, perturbation sequence generator, feedback loop, and isolated faulty device output">
+        <figcaption>
+          FIVES architecture. Reversible perturbations (such as link drains or weight shifts) are reverted as soon as enough telemetry is collected.
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="usage">
+    <div class="container prose">
+      <h2>How to Use FIVES</h2>
+
+      <h3>1. Install</h3>
+      <p>Requires Python 3.10+ (<code>numpy</code>, <code>scipy</code>, <code>networkx</code>, and <code>matplotlib</code> are installed automatically). Installing in editable mode exposes both <code>fives</code> and <code>python -m fives</code>:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code>git clone https://github.com/netarch/FIVES.git
+cd FIVES
+pip install -e .</code></pre>
+      </div>
+
+      <h3>2. Run a localization</h3>
+      <p>Pass a built-in topology name (<code>B4</code>, <code>UsCarrier</code>, <code>Kdl</code>, <code>ASN2k</code>, <code>campus</code>, <code>Clos-K10</code>..<code>K20</code>, <code>RRG-K10</code>..<code>K20</code>), a faulty node ID, and a comma-separated perturbation menu (or <code>standard</code> / <code>all</code>):</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code>python -m fives localize --topology B4 --fault 3 --menu probe,drain,reset --seed 0</code></pre>
+      </div>
+      <pre class="output"><code>Topology: B4 | Fault: sw-3(3) (blackhole) | Pairs: sw-4(4)-&gt;sw-8(8)
+Planner: FIVES(k=1) | Inference: bayesian | Menu: drain,probe,reset | lambda=0.5
+
+Round  Perturbation                               Cost  Suspects
+-----  --------------------------------------  -------  --------
+    0  (initial telemetry)                        0.00         8
+    1  Probe(6-&gt;8, pair=(4, 8))                   0.28         5
+    2  Probe(7-&gt;8, pair=(4, 8))                   0.28         3
+    3  Probe(4-&gt;8, pair=(4, 8))                   0.28         2
+    4  FlowDrain(3-&gt;7, pair=(4, 8))               0.89         1
+
+Result: [sw-3(3)] | perturbations=4 | cost=1.72 | time=19.5s | precision=1.00 | recall=1.00</code></pre>
+      <p>Round 0 shows the initial 8-switch equivalence class between <code>sw-4</code> and <code>sw-8</code>. Each subsequent line reports the chosen perturbation, its scalar cost combining disruption and duration (weighted by <code>--lambda</code>), and the remaining suspect count.</p>
+
+      <h3>3. CLI options</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Flag</th><th>Values / default</th><th>Purpose</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>--topology</code></td><td>Name or <code>.edgelist</code> path</td><td>Network topology to load (required).</td></tr>
+            <tr><td><code>--fault</code></td><td>Node ID or switch name</td><td>Injected faulty switch (required).</td></tr>
+            <tr><td><code>--pair</code></td><td><code>SRC,DST</code> (repeatable)</td><td>Affected rack pair(s); auto-picked if omitted.</td></tr>
+            <tr><td><code>--mode</code></td><td><code>blackhole</code> (default), <code>silent_drop</code>, <code>high_latency</code>, <code>intermittent</code></td><td>Fault model (override rate with <code>--drop-prob</code>).</td></tr>
+            <tr><td><code>--menu</code></td><td><code>standard</code>, <code>all</code>, or list from <code>probe</code>, <code>mirror</code>, <code>acl</code>, <code>drain</code>, <code>full_drain</code>, <code>weight</code>, <code>split</code>, <code>static_route</code>, <code>ospf</code>, <code>switch_disable</code>, <code>reset</code></td><td>Permitted perturbations (covers all seven perturbation types in the paper).</td></tr>
+            <tr><td><code>--inference</code></td><td><code>bayesian</code> (default), <code>set-reduce</code>, <code>netbouncer</code>, <code>007</code>, <code>score</code>, <code>set-reduce-likelihood</code></td><td>Inference engine used across rounds.</td></tr>
+            <tr><td><code>--planner</code></td><td><code>fives</code> (default), <code>netpilot</code>, <code>smartop</code>, <code>opt</code></td><td>Perturbation selector to compare against.</td></tr>
+            <tr><td><code>--lambda</code></td><td>Float in <code>[0, 1]</code> (default <code>0.5</code>)</td><td>Weight on disruption relative to duration.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>4. Bring your own topology</h3>
+      <p>Write a plain-text <code>.edgelist</code> file with integer switch IDs below <code>10000</code>, one undirected link <code>u v</code> per line, and optional host-to-rack attachments <code>host-&gt;rack</code> with <code>host &gt;= 10000</code> (see <code>topologies/B4.edgelist</code>), then pass the file path to <code>--topology</code>:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code>python -m fives localize --topology topologies/B4.edgelist --fault 3 --pair 4,8 --menu all --seed 0</code></pre>
+      </div>
+
+      <h3>5. Add a new perturbation type</h3>
+      <p>Subclass <code>Perturbation</code> in <code>fives/perturbations.py</code> with a unique <code>key</code> and <code>short_name()</code>. Emit candidates and define their routing or telemetry effect in <code>NetworkSystem.candidate_perturbations</code>, <code>paths_under_perturbation</code>, and <code>simulate_window</code> (<code>fives/systems.py</code>). Finally, add its safety rule, cost model, and suspect-partition logic to <code>SafetyFilter.is_safe</code>, <code>TwoPhaseImpactEstimator.estimate</code>, and <code>MultiOutcomeEfficacyEstimator</code> (<code>fives/evaluators.py</code>).</p>
+
+      <h3>6. Reproduce paper plots and tables</h3>
+      <p>Run <code>./reproduce.sh</code> to write PDFs to <code>results/figures/</code> and Tables 3–5 (CSV and Markdown) to <code>results/tables/</code>. Use <code>--plots-only</code> (~3 s) to render from the compact summaries in <code>results/</code>, <code>--quick</code> (~100 s across 64 workers) for a small-trial rerun, or omit both for a full rerun. Pass <code>--results-dir</code> to avoid overwriting the saved JSONs in <code>results/</code>. Testbed scripts live under <code>testbed/</code> (run <code>testbed/run_all.sh</code> on two Arista 7280 switches; testbed results are not bundled).</p>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code>./reproduce.sh --plots-only
+./reproduce.sh --plots-only --only fig5
+./reproduce.sh --quick --only campus --results-dir /tmp/fives-quick</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="results">
+    <div class="container">
+      <h2>Key Results</h2>
+      <div class="prose">
+        <p>
+          Across Clos fabrics, random regular (Jellyfish) graphs, and four WANs, FIVES requires substantially fewer perturbations than NetPilot and SmartOp, and its advantage grows with Clos size. Where exact optimization is tractable on WANs, greedy sequencing (<em>k</em> = 1) stays within 7% of optimal cost. In the campus and 8,192-server ML-cluster evaluations, FIVES uses 3.6 vs. 9.2/12.5 perturbations (campus) and isolates 20/20 silent-drop faults in 17.6 perturbations (ML cluster), while NetPilot and SmartOp isolate 11/20 and 9/20.
+        </p>
+      </div>
+      <div class="plot-grid">
+        <figure>
+          <img src="assets/steps-ft.png" alt="Perturbations vs topology size on Clos networks">
+          <figcaption>Clos networks (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/steps-rg.png" alt="Perturbations vs topology size on Jellyfish random graphs">
+          <figcaption>Random graphs (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/steps-WAN.png" alt="Perturbations on B4, Kdl, UsCarrier, and ASN2k">
+          <figcaption>WAN topologies (black holes, &lambda; = 0.5)</figcaption>
+        </figure>
+      </div>
+      <div class="plot-grid" style="margin-top: 24px;">
+        <figure>
+          <img src="assets/campus-steps6.png" alt="Perturbations in campus network: FIVES 3.6, NetPilot 9.2, SmartOp 12.5">
+          <figcaption>Campus network (# perturbations)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/meta-steps6.png" alt="Perturbations in ML cluster: FIVES 17.6 (20/20)">
+          <figcaption>ML training cluster (20 trials, 3% silent drop)</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/opt-steps3.png" alt="FIVES compared with exact optimal sequence on WAN topologies">
+          <figcaption>Comparison with exact OPT on WANs</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="game">
+    <div class="container">
+      <h2>Interactive Demo: Inspector Switch</h2>
+      <div class="game-box">
+        <div>
+          <p><strong>Try localizing a fault yourself.</strong> Inspector Switch is a browser-based detective game running the same FIVES simulation engine across six topologies (B4, USCarrier, Clos, Expander, and Campus). Pick probes, drains, mirrors, or reboots—or ask FIVES for the next move. Runs entirely client-side with no backend.</p>
+        </div>
+        <a class="btn" href="./inspector-switch/">Launch Game</a>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <section id="citation">
+    <div class="container prose">
+      <h2>Citation</h2>
+      <div class="code-wrap">
+        <button class="copy-btn" type="button" data-copy>Copy</button>
+        <pre><code>@inproceedings{bothra-fives,
+  author = {Rahul Bothra and Vipul Harsh and Brighten Godfrey},
+  title  = {Fault Inference via Equivalence Separation},
+}</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <a href="https://github.com/netarch/FIVES" target="_blank" rel="noopener noreferrer">github.com/netarch/FIVES</a>
+    &nbsp;&middot;&nbsp;
+    <a href="./inspector-switch/">Inspector Switch</a>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = btn.parentElement.querySelector("code").innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      });
+    });
+  });
+</script>
+</body>
+</html>
