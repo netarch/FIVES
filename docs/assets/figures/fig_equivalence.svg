@@ -7,9 +7,9 @@
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D93025"/>
     </marker>
     <style>
-      .lbl { font-family: 'Liberation Sans', 'Inter', 'Google Sans', Arial, sans-serif; fill: #202124; }
-      .muted { font-family: 'Liberation Sans', 'Inter', 'Google Sans', Arial, sans-serif; fill: #5F6368; }
-      .sw { font-family: 'Liberation Sans', 'Inter', 'Google Sans', Arial, sans-serif; font-weight: 700; font-size: 13px; fill: #202124; text-anchor: middle; dominant-baseline: central; }
+      .lbl { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; fill: #202124; }
+      .muted { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; fill: #5F6368; }
+      .sw { font-family: 'Google Sans Text', 'Google Sans', 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 700; font-size: 13px; fill: #202124; text-anchor: middle; dominant-baseline: central; }
     </style>
   </defs>
 

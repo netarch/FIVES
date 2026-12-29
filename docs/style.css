@@ -56,22 +56,17 @@ a:hover { text-decoration: underline; }
   padding: 0 24px;
 }
 
-.kicker {
-  display: inline-flex;
+.title-row {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--amber);
-  margin-bottom: 16px;
+  gap: 16px;
 }
 
-.kicker img {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
+.title-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  flex-shrink: 0;
   display: block;
 }
 
@@ -94,7 +89,8 @@ h1 {
 
 .byline {
   margin: 22px 0 0;
-  font-size: 0.94rem;
+  font-size: 0.96rem;
+  font-style: italic;
   color: var(--muted);
 }
 
@@ -104,30 +100,6 @@ h1 {
 }
 
 .byline a:hover { color: var(--blue); }
-
-.nav-pills {
-  margin-top: 26px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 0.88rem;
-  font-weight: 500;
-  background: var(--ink);
-  color: #ffffff;
-  transition: background 0.15s ease;
-}
-
-.pill:hover {
-  background: var(--blue);
-  text-decoration: none;
-}
 
 /* Article body */
 main { padding: 40px 0 64px; }
@@ -159,35 +131,6 @@ ul.clean {
 }
 
 ul.clean li { margin-bottom: 8px; }
-
-/* Stat strip */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  margin: 32px 0;
-  padding: 22px 24px;
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
-}
-
-.stat-num {
-  font-size: 1.85rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  line-height: 1.15;
-}
-
-.stat-num.accent { color: var(--amber); }
-
-.stat-label {
-  margin-top: 4px;
-  font-size: 0.88rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
 
 /* Figures */
 figure {
@@ -236,7 +179,7 @@ hr.rule {
 
 pre {
   margin: 0;
-  padding: 15px 18px;
+  padding: 15px 74px 15px 18px;
   background: var(--code-bg);
   color: var(--code-ink);
   border-radius: 8px;
@@ -266,8 +209,8 @@ pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 
 .copy-btn {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 11px;
+  right: 10px;
   padding: 4px 10px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 5px;
@@ -317,7 +260,8 @@ th {
   flex-wrap: wrap;
 }
 
-.callout p { margin: 0; max-width: 470px; font-size: 0.96rem; line-height: 1.55; }
+.callout > div { flex: 1 1 320px; min-width: 0; }
+.callout p { margin: 0; font-size: 0.96rem; line-height: 1.55; }
 .callout strong { color: var(--ink); }
 
 .cta {
@@ -380,7 +324,7 @@ footer a:hover { color: var(--blue); }
 @media (max-width: 700px) {
   body { font-size: 16px; }
   .hero { padding: 36px 0 28px; }
-  .stats { grid-template-columns: 1fr; padding: 18px; gap: 14px; }
+  .title-icon { width: 42px; height: 42px; border-radius: 10px; }
   .callout { flex-direction: column; align-items: flex-start; }
   .fig-frame { padding: 8px; }
 }
