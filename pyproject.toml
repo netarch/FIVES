@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fives"
+version = "0.1.0"
+description = "FIVES: Fault Inference via Equivalence Separation"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "networkx",
+    "matplotlib",
+]
+
+[project.scripts]
+fives = "fives.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["fives*"]

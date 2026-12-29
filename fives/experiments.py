@@ -29,6 +29,36 @@ from fives import (
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOPO_DIR = os.path.join(REPO_ROOT, "topologies")
 
+BUILTIN_TOPOLOGIES: Dict[str, str] = {
+    "B4": "B4.edgelist",
+    "UsC": "UsC.edgelist",
+    "UsCarrier": "UsC.edgelist",
+    "ASN2k": "ASN2k.edgelist",
+    "Kdl": "Kdl.edgelist",
+    "campus": "campus.edgelist",
+    "campus-str": "campus-str.edgelist",
+}
+for _k, _sw, _sv in ((10, 125, 250), (12, 180, 432), (14, 245, 686), (16, 320, 1024), (18, 405, 1458), (20, 500, 2000)):
+    BUILTIN_TOPOLOGIES[f"Clos-K{_k}"] = f"ft_deg{_k}_sw{_sw}_svr{_sv}_os3_bidir_false.edgelist"
+    BUILTIN_TOPOLOGIES[f"RRG-K{_k}"] = f"rg_deg{_k}_sw{_sw}_svr{_sv}_os3.edgelist"
+
+
+class PairSplitPlanner(FivesPlanner):
+    """FIVES greedy planner maximizing separated suspect-pair mass per unit cost."""
+
+    def _greedy_score(self, p, posteriors, active_pairs, expected_drop_prob):
+        _, pairs_w = self.efficacy.mutual_information_and_pairs(
+            p,
+            posteriors,
+            active_pairs,
+            expected_drop_prob=expected_drop_prob,
+            p_node_map=self._p_node_map,
+        )
+        if pairs_w <= 1.0e-9:
+            return 0.0
+        cost = self.impact.estimate(p, expected_drop_prob=expected_drop_prob).scalar_cost(self.tradeoff_lambda)
+        return pairs_w / cost
+
 
 def sample_valid_fault(net, rng: np.random.Generator, num_pairs: int = 1):
     racks = [r for r in net.rack_nodes if r not in net.safety.external_blackbox_nodes]
