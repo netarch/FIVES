@@ -31,14 +31,16 @@ class CliTest(unittest.TestCase):
 
     def test_reproduce_resolve_targets(self):
         from fives.reproduce import resolve_targets
-        plots, tables = resolve_targets(["fig5", "table4"])
+        plots, tables = resolve_targets(["fig5", "table3"])
         self.assertEqual(plots, ["steps-ft", "steps-rg", "steps-WAN"])
-        self.assertEqual(tables, ["table4"])
+        self.assertEqual(tables, ["table3"])
         all_p, all_t = resolve_targets(None)
         self.assertEqual(len(all_p), 15)
-        self.assertEqual(all_t, ["table4", "table5", "table6"])
+        self.assertEqual(all_t, ["table3", "table4", "table5"])
         with self.assertRaises(ValueError):
             resolve_targets(["testbed"])
+        with self.assertRaises(ValueError):
+            resolve_targets(["table6"])
 
 
 if __name__ == "__main__":

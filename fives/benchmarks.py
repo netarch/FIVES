@@ -172,7 +172,7 @@ class _TimedPlanner(Planner):
 
 
 # ---------------------------------------------------------------------------
-# 1. Topology & failure-scenario sweep (Figs 5, 12a-b, Table 6)
+# 1. Topology & failure-scenario sweep (Figs 5, 12a-b, Table 5)
 # ---------------------------------------------------------------------------
 
 def _sweep_job(args: Tuple[str, str, int]) -> Tuple[str, str, Dict[str, Dict[str, Any]]]:
@@ -397,7 +397,7 @@ def run_meta(trials_per_shard: int = 5, shards: int = 4, workers: int = 1) -> Di
 
 
 # ---------------------------------------------------------------------------
-# 4. Optimality gap on WAN topologies (Figs 8a-b, Table 5)
+# 4. Optimality gap on WAN topologies (Figs 8a-b, Table 4)
 # ---------------------------------------------------------------------------
 
 def _opt_topo_job(args: Tuple[str, int]) -> Tuple[str, Dict[str, Any]]:
@@ -461,7 +461,7 @@ def run_opt(trials: int = 200, kdl_trials: int = 19, workers: int = 1) -> Dict[s
 
 
 # ---------------------------------------------------------------------------
-# 5. Inference-engine adapters (Table 4)
+# 5. Inference-engine adapters (Table 3)
 # ---------------------------------------------------------------------------
 
 def _adapter_job(args: Tuple[str, str, int]) -> Tuple[str, str, Dict[str, Dict[str, float]]]:

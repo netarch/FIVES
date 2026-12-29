@@ -1,7 +1,7 @@
 """Reproduce FIVES evaluation plots and tables from saved results or fresh reruns.
 
 Usage:
-    ./reproduce.sh --plots-only          # render all PDFs and Tables 4-6 from results/*.json
+    ./reproduce.sh --plots-only          # render all PDFs and Tables 3-5 from results/*.json
     ./reproduce.sh --quick               # rerun with few trials, then render
     ./reproduce.sh                       # full rerun, then render
     ./reproduce.sh --only fig5 --plots-only
@@ -67,7 +67,7 @@ ALL_PLOTS = (
     "size-time",
     "step-time-ft",
 )
-ALL_TABLES = ("table4", "table5", "table6")
+ALL_TABLES = ("table3", "table4", "table5")
 
 PLOT_DATA_DEPS: Dict[str, Set[str]] = {
     "steps-ft": {"sweep"},
@@ -87,9 +87,9 @@ PLOT_DATA_DEPS: Dict[str, Set[str]] = {
     "step-time-ft": {"unitcost"},
 }
 TABLE_DATA_DEPS: Dict[str, Set[str]] = {
-    "table4": {"adapters"},
-    "table5": {"opt"},
-    "table6": {"sweep"},
+    "table3": {"adapters"},
+    "table4": {"opt"},
+    "table5": {"sweep"},
 }
 
 ALIASES: Dict[str, Sequence[str]] = {
@@ -99,11 +99,11 @@ ALIASES: Dict[str, Sequence[str]] = {
     "fig11": ("inference-devices", "inference-precision5"),
     "fig12": ("devices-ft", "size-ratio", "size-time"),
     "step-time": ("step-time-ft",),
-    "sweep": ("steps-ft", "steps-rg", "steps-WAN", "devices-ft", "size-ratio", "table6"),
+    "sweep": ("steps-ft", "steps-rg", "steps-WAN", "devices-ft", "size-ratio", "table5"),
     "campus": ("campus-steps6", "campus-precision6", "inference-precision5"),
     "meta": ("meta-steps6",),
-    "opt": ("opt-steps3", "opt-cost3", "table5"),
-    "adapters": ("table4",),
+    "opt": ("opt-steps3", "opt-cost3", "table4"),
+    "adapters": ("table3",),
     "unitcost": ("inference-steps3", "inference-devices", "size-time", "step-time-ft"),
     "tables": ALL_TABLES,
     "all": (*ALL_PLOTS, *ALL_TABLES),
@@ -564,7 +564,7 @@ PLOT_FUNCS: Dict[str, Callable[[Dict[str, Any], str], None]] = {
 
 
 # ---------------------------------------------------------------------------
-# Table writers (CSV + Markdown) for Tables 4, 5, 6
+# Table writers (CSV + Markdown) for Tables 3, 4, 5
 # ---------------------------------------------------------------------------
 
 def _write_table(tables_dir: str, stem: str, headers: Sequence[str], rows: Sequence[Sequence[str]], title: str) -> None:
@@ -589,7 +589,7 @@ def _write_table(tables_dir: str, stem: str, headers: Sequence[str], rows: Seque
         fh.write("\n".join(lines) + "\n")
 
 
-def _write_table4(data: Dict[str, Any], tables_dir: str) -> None:
+def _write_table3(data: Dict[str, Any], tables_dir: str) -> None:
     ad = data["adapters"]
     headers = ["Scenario", "Engine", "Clos (K=10)", "Clos (K=14)", "Jellyfish (K=14)", "B4", "UsCarrier"]
     sc_labels = [("blackhole", "Black hole"), ("silent_drop", "Silent drop"), ("high_latency", "High latency")]
@@ -600,10 +600,10 @@ def _write_table4(data: Dict[str, Any], tables_dir: str) -> None:
         for eng in engines:
             cells = [f"{ad[sc][t][eng]['steps']:.1f} ({100.0 * ad[sc][t][eng]['exact']:.1f}%)" for t in topos]
             rows.append([sc_lbl, eng, *cells])
-    _write_table(tables_dir, "table4_adapters", headers, rows, "Table 4: Mean perturbations (exact isolation %) by inference engine")
+    _write_table(tables_dir, "table3_adapters", headers, rows, "Table 3: Mean perturbations (exact isolation %) by inference engine")
 
 
-def _write_table5(data: Dict[str, Any], tables_dir: str) -> None:
+def _write_table4(data: Dict[str, Any], tables_dir: str) -> None:
     opt = data["opt"]
     headers = [
         "Topology",
@@ -641,10 +641,10 @@ def _write_table5(data: Dict[str, Any], tables_dir: str) -> None:
             fmt_pct(d["NetPilot"]["isolated"]),
             fmt_pct(d["SmartOp"]["isolated"]),
         ])
-    _write_table(tables_dir, "table5_opt", headers, rows, "Table 5: Mean cost (+/- 90% CI) and exact isolation on WAN topologies")
+    _write_table(tables_dir, "table4_opt", headers, rows, "Table 4: Mean cost (+/- 90% CI) and exact isolation on WAN topologies")
 
 
-def _write_table6(data: Dict[str, Any], tables_dir: str) -> None:
+def _write_table5(data: Dict[str, Any], tables_dir: str) -> None:
     sweep = data["sweep"]
     headers = [
         "Topology",
@@ -692,13 +692,13 @@ def _write_table6(data: Dict[str, Any], tables_dir: str) -> None:
                     f"{d['disruption']['mean']:.1f}",
                 ])
             rows.append(row)
-    _write_table(tables_dir, "table6_sweep", headers, rows, "Table 6: Simulation results by topology and failure scenario")
+    _write_table(tables_dir, "table5_sweep", headers, rows, "Table 5: Simulation results by topology and failure scenario")
 
 
 TABLE_FUNCS: Dict[str, Callable[[Dict[str, Any], str], None]] = {
+    "table3": _write_table3,
     "table4": _write_table4,
     "table5": _write_table5,
-    "table6": _write_table6,
 }
 
 
@@ -757,11 +757,11 @@ DATASET_FILES = {
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Reproduce FIVES evaluation plots and tables (Tables 4-6).")
+    parser = argparse.ArgumentParser(description="Reproduce FIVES evaluation plots and tables (Tables 3-5).")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--plots-only", action="store_true", help="Render plots and tables from saved results without rerunning simulations")
     mode.add_argument("--quick", action="store_true", help="Rerun simulations with a small trial count before rendering")
-    parser.add_argument("--only", nargs="+", default=None, help="Subset of figures, tables, or groups (e.g. fig5 fig6 table4 steps-ft)")
+    parser.add_argument("--only", nargs="+", default=None, help="Subset of figures, tables, or groups (e.g. fig5 fig6 table3 steps-ft)")
     parser.add_argument("--workers", type=int, default=max(1, min(os.cpu_count() or 1, 64)), help="Worker processes for simulations")
     parser.add_argument("--results-dir", default=os.path.join(REPO_ROOT, "results"), help="Directory holding summary JSON files")
     parser.add_argument("--outdir", default=os.path.join(REPO_ROOT, "results", "figures"), help="Output directory for PDF figures")
