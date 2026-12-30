@@ -45,7 +45,10 @@ class ActiveProbe(Perturbation):
 
 @dataclass(frozen=True)
 class PacketMirror(Perturbation):
-    """Filtered or unfiltered packet mirroring at one switch or at a subset of switches."""
+    """Filtered or unfiltered packet mirroring at one switch or at a subset of switches.
+
+    The copies from each switch are read separately, so every extra switch can split the suspects further.
+    """
 
     nodes: Tuple[int, ...]
     filtered: bool
@@ -68,9 +71,13 @@ class PacketMirror(Perturbation):
 
     @property
     def node(self) -> int:
-        """The switch of a single-switch mirror. Code that can handle a subset must use `nodes`."""
+        """The switch of a single-switch mirror."""
         assert len(self.nodes) == 1, f"{self.short_name()} covers several switches"
         return self.nodes[0]
+
+    def singles(self) -> Tuple["PacketMirror", ...]:
+        """One single-switch mirror per switch."""
+        return tuple(PacketMirror(n, self.filtered, self.flow_pair) for n in self.nodes)
 
 
 @dataclass(frozen=True)
@@ -256,19 +263,10 @@ class AclCounterPoll(Perturbation):
         return f"AclCounter({self.node}, pair={self.flow_pair})"
 
 
-def observes_path(p: Perturbation, path: Tuple[int, ...]) -> bool:
-    """Whether a mirroring switch or an ACL counter of `p` lies on `path`."""
-    if isinstance(p, PacketMirror):
-        return any(n in path for n in p.nodes)
-    assert isinstance(p, AclCounterPoll)
-    return p.node in path
-
-
 def observed_prefix(p: Perturbation, path: Tuple[int, ...]) -> Tuple[int, ...]:
-    """Nodes of `path` whose losses a mirror or an ACL counter of `p` can see."""
-    if isinstance(p, PacketMirror):
-        # Egress mirrors include the switch itself; the last mirroring switch on the path sees the most.
-        return path[: max(path.index(n) for n in p.nodes if n in path) + 1]
+    """Nodes of `path` whose losses a mirror or an ACL counter at `p.node` can see."""
     idx = path.index(p.node)
+    if isinstance(p, PacketMirror):
+        return path[: idx + 1]  # egress mirror: includes the node itself
     assert isinstance(p, AclCounterPoll)
     return path[:idx]

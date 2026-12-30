@@ -73,30 +73,44 @@ class SevenPerturbationsTest(unittest.TestCase):
         self.assertEqual(self.split(net, AclCounterPoll(4, PAIR)), [[2, 3], [4, 5]])
         self.assertEqual(self.split(net, PacketMirror(4, True, PAIR)), [[2, 3], [4], [5]])
 
-    def test_mirror_at_several_switches(self):
+    def test_mirrors_at_several_switches_split_further(self):
         net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
-        # Mirrors at 2 and 3 see both upstream switches; 4 and 5 stay in the other set.
-        self.assertEqual(self.split(net, PacketMirror((3, 2), True, PAIR)), [[2, 3], [4, 5]])
-        self.assertEqual(PacketMirror((3, 2), True, PAIR).key, PacketMirror((2, 3), True, PAIR).key)
-        impact = TwoPhaseImpactEstimator(net)
-        one, two = impact.estimate(PacketMirror(2, True, PAIR)), impact.estimate(PacketMirror((2, 3), True, PAIR))
-        self.assertAlmostEqual(two.apply_disruption, 2 * one.apply_disruption)
-        self.assertAlmostEqual(two.obs_disruption, 2 * one.obs_disruption)
-        self.assertEqual(two.obs_time_sec, one.obs_time_sec)
-        with self.assertRaises(AssertionError):
-            PacketMirror((2, 3), True, PAIR).node
-        banned = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL, mirror_banned_nodes=frozenset({3}))
-        self.assertFalse(SafetyFilter(banned).is_safe(PacketMirror((2, 3), True, PAIR), [PAIR]))
+        eff, impact = MultiOutcomeEfficacyEstimator(net), TwoPhaseImpactEstimator(net)
+        one, two = PacketMirror(4, True, PAIR), PacketMirror((4, 2), True, PAIR)
+        self.assertEqual(self.split(net, two), [[2], [3], [4], [5]])
+        prior = {c: 0.25 for c in SUSPECTS}
+        info_one, _ = eff.mutual_information_and_pairs(one, prior, [PAIR], expected_drop_prob=1.0)
+        info_two, _ = eff.mutual_information_and_pairs(two, prior, [PAIR], expected_drop_prob=1.0)
+        self.assertGreater(info_two, info_one + 0.5)
+        # More switches cost more, but take no longer.
+        a, b = impact.estimate(one), impact.estimate(two)
+        self.assertAlmostEqual(b.apply_disruption, 2 * a.apply_disruption)
+        self.assertAlmostEqual(b.obs_disruption, 2 * a.obs_disruption)
+        self.assertEqual(b.total_time_sec, a.total_time_sec)
 
-    def test_mirror_subset_is_chosen_greedily(self):
-        def subsets(limit):
-            net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL, mirror_max_switches=limit)
-            return [p.nodes for p in net.candidate_perturbations([PAIR], set(SUSPECTS))
-                    if isinstance(p, PacketMirror) and len(p.nodes) > 1]
-        self.assertEqual(subsets(1), [])
-        # Two switches already give the best split, so a third one is not added.
-        self.assertEqual(subsets(2), [(2, 3)])
-        self.assertEqual(subsets(4), [(2, 3)])
+    def test_joint_information_matches_single_mirror(self):
+        net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
+        eff = MultiOutcomeEfficacyEstimator(net)
+        prior = {2: 0.4, 3: 0.3, 4: 0.2, 5: 0.1}
+        one = PacketMirror(4, True, PAIR)
+        info, pairs = eff.mutual_information_and_pairs(one, prior, [PAIR], expected_drop_prob=0.01)
+        joint = eff._joint_information(prior, [eff._mirror_fail_probs(one, SUSPECTS, 0.01, None)])
+        self.assertAlmostEqual(info, joint[0], places=6)
+        self.assertAlmostEqual(pairs, joint[1], places=6)
+
+    def test_max_cost_limits_the_subset(self):
+        net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL, mirror_subsets=True)
+        impact = TwoPhaseImpactEstimator(net)
+        subsets = [p for p in net.candidate_perturbations([PAIR], set(SUSPECTS))
+                   if isinstance(p, PacketMirror) and len(p.nodes) > 1]
+        self.assertEqual(sorted(len(p.nodes) for p in subsets), [2, 3])
+        cost = {len(p.nodes): impact.estimate(p, expected_drop_prob=0.01).scalar_cost(0.5) for p in subsets}
+        self.assertLess(cost[2], cost[3])
+        safe = SafetyFilter(net, max_cost=cost[2], impact=impact, tradeoff_lambda=0.5).is_safe
+        self.assertEqual([len(p.nodes) for p in subsets if safe(p, [PAIR])], [2])
+        off = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
+        self.assertTrue(all(len(p.nodes) == 1 for p in off.candidate_perturbations([PAIR], set(SUSPECTS))
+                            if isinstance(p, PacketMirror)))
 
     def test_disabled_by_default(self):
         kinds = {p.kind for p in toy().candidate_perturbations([PAIR], set(SUSPECTS))}

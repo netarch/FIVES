@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import math
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
+from scipy.special import xlogy
 
 from .perturbations import (
     AclCounterPoll,
@@ -19,7 +20,6 @@ from .perturbations import (
     SubtleWeightShift,
     SwitchDisable,
     observed_prefix,
-    observes_path,
 )
 from .systems import NetworkSystem
 
@@ -55,13 +55,31 @@ class ImpactBreakdown:
 
 
 class SafetyFilter:
-    """Filters candidate perturbations against live operational & vendor safety bounds."""
+    """Filters candidate perturbations against live operational & vendor safety bounds.
 
-    def __init__(self, system: NetworkSystem):
+    With `max_cost`, it also rejects every perturbation whose cost can exceed that value.
+    """
+
+    def __init__(
+        self,
+        system: NetworkSystem,
+        max_cost: Optional[float] = None,
+        impact: Optional["TwoPhaseImpactEstimator"] = None,
+        tradeoff_lambda: float = 0.5,
+    ):
+        assert max_cost is None or impact is not None, "a maximum cost needs an impact estimator"
         self.system = system
+        self.max_cost = max_cost
+        self.impact = impact
+        self.tradeoff_lambda = tradeoff_lambda
 
     def is_safe(self, p: Perturbation, active_pairs: Sequence[Tuple[int, int]]) -> bool:
         cfg = self.system.safety
+
+        if self.max_cost is not None:
+            # A rare fault takes the longest to observe, so this is the most the perturbation can cost.
+            if self.impact.estimate(p, expected_drop_prob=0.01).scalar_cost(self.tradeoff_lambda) > self.max_cost:
+                return False
 
         if isinstance(p, ActiveProbe):
             if p.src_node in cfg.probe_banned_nodes or p.dst_node in cfg.probe_banned_nodes:
@@ -357,9 +375,12 @@ class MultiOutcomeEfficacyEstimator:
             hit_frac = sum(1.0 for sp in sub_paths if culprit in sp) / float(len(sub_paths))
             return ("probe", round(hit_frac, 2))
 
+        if isinstance(p, PacketMirror) and len(p.nodes) > 1:
+            return ("mirror",) + tuple(self.outcome_signature(one, culprit, active_pairs)[1] for one in p.singles())
+
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if observes_path(p, path)]
+            through_m = [path for path in base_paths if p.node in path]
             if len(through_m) == 0:
                 return ("mirror", 0.0)
             up_hits = sum(
@@ -416,9 +437,17 @@ class MultiOutcomeEfficacyEstimator:
                 buckets[sig].append(s)
             return buckets
 
+        if isinstance(p, PacketMirror) and len(p.nodes) > 1:
+            for s in suspects:
+                sig = self.outcome_signature(p, s, active_pairs)
+                if sig not in buckets:
+                    buckets[sig] = []
+                buckets[sig].append(s)
+            return buckets
+
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if observes_path(p, path)]
+            through_m = [path for path in base_paths if p.node in path]
             hit_map = {s: 0.0 for s in suspects}
             if len(through_m) > 0:
                 inv_m = 1.0 / float(len(through_m))
@@ -488,6 +517,51 @@ class MultiOutcomeEfficacyEstimator:
             return 0.0
         return -(q * math.log2(q) + (1.0 - q) * math.log2(1.0 - q))
 
+    def _mirror_fail_probs(
+        self,
+        p: Perturbation,
+        suspects: Sequence[int],
+        expected_drop_prob: float,
+        p_node_map: Optional[Dict[int, float]],
+    ) -> Optional[Dict[int, float]]:
+        """Probability that a mirror or counter shows a loss if each suspect is at fault; None if it sees no path."""
+        base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
+        through_m = [path for path in base_paths if p.node in path]
+        if len(through_m) == 0:
+            return None
+        n_mir = 200
+        q_fail: Dict[int, float] = {}
+        for c in suspects:
+            p_c = p_node_map[c] if (p_node_map is not None and c in p_node_map) else expected_drop_prob
+            up_frac = sum(
+                1.0 for path in through_m if c in observed_prefix(p, path)
+            ) / float(len(through_m))
+            q_fail[c] = 1.0 - ((1.0 - max(1.0e-4, up_frac * p_c)) ** n_mir)
+        return q_fail
+
+    @staticmethod
+    def _joint_information(probs: Dict[int, float], fails: Sequence[Dict[int, float]]) -> Tuple[float, float]:
+        """Information (bits) and separated suspect pairs when several mirrors are read separately.
+
+        `outcomes` holds one row per joint outcome, with the joint probability of the outcome and each suspect.
+        The number of outcomes doubles with every mirror, so unlikely ones are merged into a single row. This
+        can only underestimate how much the mirrors reveal.
+        """
+        prior = np.array(list(probs.values()))
+        outcomes = prior[None, :]
+        rest = np.zeros_like(prior)
+        for q in fails:
+            fail = np.array([q[c] for c in probs])
+            outcomes = np.concatenate([outcomes * fail, outcomes * (1.0 - fail)])
+            likely = outcomes.sum(axis=1) > 1.0e-3
+            rest = rest + outcomes[~likely].sum(axis=0)
+            outcomes = outcomes[likely]
+        outcomes = np.concatenate([outcomes, rest[None, :]])
+        mass = outcomes.sum(axis=1)
+        mi = float(xlogy(outcomes, outcomes).sum() - xlogy(mass, mass).sum() - xlogy(prior, prior).sum()) / math.log(2.0)
+        pairs_w = 0.5 * (1.0 - float((mass ** 2).sum())) * float(len(prior) ** 2)
+        return max(0.0, mi), max(0.0, pairs_w)
+
     def mutual_information_and_pairs(
         self,
         p: Perturbation,
@@ -522,19 +596,14 @@ class MultiOutcomeEfficacyEstimator:
             pairs_w = q_bar * (1.0 - q_bar) * float(len(suspects) * len(suspects))
             return max(0.0, mi), pairs_w
 
+        if isinstance(p, PacketMirror) and len(p.nodes) > 1:
+            fails = [self._mirror_fail_probs(one, suspects, expected_drop_prob, p_node_map) for one in p.singles()]
+            return self._joint_information(probs, [q for q in fails if q is not None])
+
         if isinstance(p, (PacketMirror, AclCounterPoll)):
-            base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if observes_path(p, path)]
-            if len(through_m) == 0:
+            q_fail = self._mirror_fail_probs(p, suspects, expected_drop_prob, p_node_map)
+            if q_fail is None:
                 return 0.0, 0.0
-            n_mir = 200
-            q_fail = {}
-            for c in suspects:
-                p_c = p_node_map[c] if (p_node_map is not None and c in p_node_map) else expected_drop_prob
-                up_frac = sum(
-                    1.0 for path in through_m if c in observed_prefix(p, path)
-                ) / float(len(through_m))
-                q_fail[c] = 1.0 - ((1.0 - max(1.0e-4, up_frac * p_c)) ** n_mir)
             q_bar = sum(probs[c] * q_fail[c] for c in suspects)
             mi = self._bin_entropy(q_bar) - sum(probs[c] * self._bin_entropy(q_fail[c]) for c in suspects)
             pairs_w = q_bar * (1.0 - q_bar) * float(len(suspects) * len(suspects))

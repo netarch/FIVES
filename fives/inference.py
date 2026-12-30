@@ -120,8 +120,7 @@ class SetIntersectionInference(InferenceEngine):
 
         if isinstance(pert, (PacketMirror, AclCounterPoll)):
             mir_recs = [r for r in window.records if r.is_mirror]
-            if len(mir_recs) == 1:
-                mr = mir_recs[0]
+            for mr in mir_recs:
                 up_nodes: Set[int] = set()
                 for path, _ in mr.path_weights:
                     up_nodes.update(path)

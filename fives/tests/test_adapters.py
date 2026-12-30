@@ -17,7 +17,7 @@ NOISE = 1.0e-4
 
 
 def record(bad, path_weights):
-    return TelemetryRecord(pair=(0, 3), is_probe=False, is_mirror=False, mirror_nodes=(), packets_sent=10000,
+    return TelemetryRecord(pair=(0, 3), is_probe=False, is_mirror=False, mirror_node=-1, packets_sent=10000,
                            packets_bad=bad, path_weights=path_weights, traced_path=())
 
 

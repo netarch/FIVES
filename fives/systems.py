@@ -22,7 +22,6 @@ from .perturbations import (
     SubtleWeightShift,
     SwitchDisable,
     observed_prefix,
-    observes_path,
 )
 
 HOST_OFFSET = 10000
@@ -103,8 +102,8 @@ class SafetyConfig:
     enable_group_splits: bool = True
     enable_flow_link_drains: bool = True
     enable_packet_mirror: bool = False
-    # Largest number of switches that one mirroring perturbation may use.
-    mirror_max_switches: int = 1
+    # Also offer mirroring perturbations that cover several switches at once.
+    mirror_subsets: bool = False
     enable_component_reset: bool = True
     enable_switch_disable: bool = False
     enable_static_routes: bool = False
@@ -120,7 +119,7 @@ class TelemetryRecord:
     pair: Tuple[int, int]
     is_probe: bool
     is_mirror: bool
-    mirror_nodes: Tuple[int, ...]
+    mirror_node: int
     packets_sent: int
     packets_bad: int
     path_weights: Tuple[Tuple[Tuple[int, ...], float], ...]
@@ -352,9 +351,9 @@ class NetworkSystem:
     def mirror_subsets(self, pair: Tuple[int, int], suspects: Set[int]) -> List[Tuple[int, ...]]:
         """Grow a subset of mirroring switches greedily, and return it at each size from two switches up.
 
-        Mirroring at every switch is too expensive, and there are too many subsets to score them all. Each
-        step adds the switch that lets the subset separate the most suspect pairs, where one side holds the
-        chosen switches and the suspects upstream of them. It stops when no switch improves the split.
+        There are too many subsets to score them all. A mirror sees a loss at its own switch or upstream of
+        it, so each mirror splits every group of suspects into those it covers and the rest. Each step adds
+        the switch that separates the most further pairs of suspects, until no switch separates any.
         """
         cfg = self.safety
         upstream: Dict[int, Set[int]] = {}
@@ -362,21 +361,21 @@ class NetworkSystem:
             for idx, sw in enumerate(path):
                 if sw in suspects and sw in cfg.mirror_filtered_nodes \
                         and sw not in cfg.mirror_banned_nodes and sw not in cfg.external_blackbox_nodes:
-                    upstream.setdefault(sw, set()).update(n for n in path[: idx + 1] if n in suspects)
+                    if sw not in upstream:
+                        upstream[sw] = set()
+                    upstream[sw].update(n for n in path[: idx + 1] if n in suspects)
         subsets: List[Tuple[int, ...]] = []
         chosen: List[int] = []
-        covered: Set[int] = set()
-        separated = 0
-        while len(chosen) < cfg.mirror_max_switches:
-            options = []
-            for sw in sorted(upstream):
-                size = len(covered | upstream[sw])
-                options.append((size * (len(suspects) - size), -sw))
-            if len(options) == 0 or max(options)[0] <= separated:
+        groups: List[Set[int]] = [set(suspects)]
+        while len(upstream) > 0:
+            gain, neg_sw = max(
+                (sum(len(g & up) * len(g - up) for g in groups), -sw) for sw, up in upstream.items()
+            )
+            if gain == 0:
                 break
-            separated, neg_sw = max(options)
+            up = upstream.pop(-neg_sw)
             chosen.append(-neg_sw)
-            covered |= upstream[-neg_sw]
+            groups = [part for g in groups for part in (g & up, g - up) if len(part) > 1]
             if len(chosen) > 1:
                 subsets.append(tuple(sorted(chosen)))
         return subsets
@@ -397,7 +396,7 @@ class NetworkSystem:
 
         relevant_edges: Set[Tuple[int, int]] = set()
         for pair in active_pairs:
-            if self.safety.enable_packet_mirror and self.safety.mirror_max_switches > 1:
+            if self.safety.enable_packet_mirror and self.safety.mirror_subsets:
                 for subset in self.mirror_subsets(pair, suspects):
                     add(PacketMirror(subset, True, pair))
             paths = self.shortest_paths(pair[0], pair[1])
@@ -527,7 +526,7 @@ class NetworkSystem:
                         pair=pair,
                         is_probe=False,
                         is_mirror=False,
-                        mirror_nodes=(),
+                        mirror_node=-1,
                         packets_sent=total_pkts,
                         packets_bad=bad_pkts,
                         path_weights=pw,
@@ -556,7 +555,7 @@ class NetworkSystem:
                             pair=pair,
                             is_probe=False,
                             is_mirror=False,
-                            mirror_nodes=(),
+                            mirror_node=-1,
                             packets_sent=flows_per_pair,
                             packets_bad=bad_flows,
                             path_weights=pw,
@@ -582,7 +581,7 @@ class NetworkSystem:
                             pair=pair,
                             is_probe=False,
                             is_mirror=False,
-                            mirror_nodes=(),
+                            mirror_node=-1,
                             packets_sent=total_pkts,
                             packets_bad=bad_pkts,
                             path_weights=pw,
@@ -606,7 +605,7 @@ class NetworkSystem:
                     pair=perturbation.flow_pair,
                     is_probe=True,
                     is_mirror=False,
-                    mirror_nodes=(),
+                    mirror_node=-1,
                     packets_sent=perturbation.num_probes,
                     packets_bad=bad_probes,
                     path_weights=pw_probe,
@@ -616,36 +615,38 @@ class NetworkSystem:
         elif isinstance(perturbation, (PacketMirror, AclCounterPoll)):
             if isinstance(perturbation, AclCounterPoll) and failure.mode == FailureMode.HIGH_LATENCY:
                 raise ValueError("ACL hit counters count packets and cannot observe added latency")
-            # Packet mirror at switch `m` observes whether packets arriving/departing `m` are already corrupted/dropped upstream (including `m`) vs downstream!
-            base_paths = self.shortest_paths(perturbation.flow_pair[0], perturbation.flow_pair[1])
-            through_m = [p for p in base_paths if observes_path(perturbation, p)]
-            if len(through_m) > 0:
-                # Upstream prefix up to and including the last mirroring switch on each path
-                up_prefixes = [observed_prefix(perturbation, p) for p in through_m]
-                w = 1.0 / len(up_prefixes)
-                pw_mir = tuple((up, w) for up in up_prefixes)
-                n_mir = 200
-                chosen_idx = rng.integers(0, len(up_prefixes), size=n_mir)
-                bad_mir = 0
-                for idx_u, up in enumerate(up_prefixes):
-                    cnt = int(np.sum(chosen_idx == idx_u))
-                    if cnt == 0:
-                        continue
-                    hits_fault = fault_active and (failure.faulty_node in up)
-                    p_bad = failure.unit_bad_prob(hits_fault)
-                    bad_mir += int(rng.binomial(cnt, p_bad))
-                records.append(
-                    TelemetryRecord(
-                        pair=perturbation.flow_pair,
-                        is_probe=False,
-                        is_mirror=True,
-                        mirror_nodes=perturbation.nodes if isinstance(perturbation, PacketMirror) else (perturbation.node,),
-                        packets_sent=n_mir,
-                        packets_bad=bad_mir,
-                        path_weights=pw_mir,
-                        traced_path=(),
+            mirrors = perturbation.singles() if isinstance(perturbation, PacketMirror) else (perturbation,)
+            for one in mirrors:
+                # Packet mirror at switch `m` observes whether packets arriving/departing `m` are already corrupted/dropped upstream (including `m`) vs downstream!
+                base_paths = self.shortest_paths(one.flow_pair[0], one.flow_pair[1])
+                through_m = [p for p in base_paths if one.node in p]
+                if len(through_m) > 0:
+                    # Upstream prefix up to and including `one.node`
+                    up_prefixes = [observed_prefix(one, p) for p in through_m]
+                    w = 1.0 / len(up_prefixes)
+                    pw_mir = tuple((up, w) for up in up_prefixes)
+                    n_mir = 200
+                    chosen_idx = rng.integers(0, len(up_prefixes), size=n_mir)
+                    bad_mir = 0
+                    for idx_u, up in enumerate(up_prefixes):
+                        cnt = int(np.sum(chosen_idx == idx_u))
+                        if cnt == 0:
+                            continue
+                        hits_fault = fault_active and (failure.faulty_node in up)
+                        p_bad = failure.unit_bad_prob(hits_fault)
+                        bad_mir += int(rng.binomial(cnt, p_bad))
+                    records.append(
+                        TelemetryRecord(
+                            pair=one.flow_pair,
+                            is_probe=False,
+                            is_mirror=True,
+                            mirror_node=one.node,
+                            packets_sent=n_mir,
+                            packets_bad=bad_mir,
+                            path_weights=pw_mir,
+                            traced_path=(),
+                        )
                     )
-                )
 
         return TelemetryWindow(
             perturbation=perturbation,

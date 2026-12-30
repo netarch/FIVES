@@ -18,8 +18,6 @@ from .perturbations import (
     PacketMirror,
     Perturbation,
     SubtleWeightShift,
-    observed_prefix,
-    observes_path,
 )
 from .systems import FailureMode, FailureSpec, NetworkSystem, TelemetryRecord, TelemetryWindow
 
@@ -173,7 +171,7 @@ def simulate_multifault_and_batch_window(
                 pair=pair,
                 is_probe=False,
                 is_mirror=False,
-                mirror_nodes=(),
+                mirror_node=-1,
                 packets_sent=total_pkts,
                 packets_bad=bad_pkts,
                 path_weights=pw,
@@ -195,7 +193,7 @@ def simulate_multifault_and_batch_window(
                     pair=p.flow_pair,
                     is_probe=True,
                     is_mirror=False,
-                    mirror_nodes=(),
+                    mirror_node=-1,
                     packets_sent=p.num_probes,
                     packets_bad=bad_probes,
                     path_weights=pw_probe,
@@ -204,9 +202,9 @@ def simulate_multifault_and_batch_window(
             )
         elif isinstance(p, PacketMirror):
             base_paths = system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if observes_path(p, path)]
+            through_m = [path for path in base_paths if p.node in path]
             if len(through_m) > 0:
-                up_prefixes = [observed_prefix(p, path) for path in through_m]
+                up_prefixes = [path[: path.index(p.node) + 1] for path in through_m]
                 w = 1.0 / float(len(up_prefixes))
                 pw_mir = tuple((up, w) for up in up_prefixes)
                 n_mir = 200
@@ -224,7 +222,7 @@ def simulate_multifault_and_batch_window(
                         pair=p.flow_pair,
                         is_probe=False,
                         is_mirror=True,
-                        mirror_nodes=p.nodes,
+                        mirror_node=p.node,
                         packets_sent=n_mir,
                         packets_bad=bad_mir,
                         path_weights=pw_mir,
