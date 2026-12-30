@@ -455,7 +455,7 @@ def test_path_aware_set_intersection_probe_verdicts():
 
     def window(bad: int) -> TelemetryWindow:
         rec = TelemetryRecord(
-            pair=pair, is_probe=True, is_mirror=False, mirror_node=-1, packets_sent=200, packets_bad=bad,
+            pair=pair, is_probe=True, is_mirror=False, mirror_nodes=(), packets_sent=200, packets_bad=bad,
             path_weights=tuple((sp, w) for sp in sub_paths), traced_path=traced,
         )
         return TelemetryWindow(perturbation=probe, records=(rec,), fault_was_active=True)

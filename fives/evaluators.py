@@ -19,6 +19,7 @@ from .perturbations import (
     SubtleWeightShift,
     SwitchDisable,
     observed_prefix,
+    observes_path,
 )
 from .systems import NetworkSystem
 
@@ -70,10 +71,10 @@ class SafetyFilter:
             return self.system.check_no_branch(p.flow_pair, p.src_node, p.dst_node)
 
         if isinstance(p, PacketMirror):
-            if p.node in cfg.mirror_banned_nodes or p.node in cfg.external_blackbox_nodes:
+            if any(n in cfg.mirror_banned_nodes or n in cfg.external_blackbox_nodes for n in p.nodes):
                 return False
             if p.filtered:
-                return p.node in cfg.mirror_filtered_nodes
+                return all(n in cfg.mirror_filtered_nodes for n in p.nodes)
             if p.node not in cfg.mirror_unfiltered_only_nodes:
                 return False
             # Unfiltered mirroring only allowed on low-traffic switches
@@ -233,6 +234,10 @@ class TwoPhaseImpactEstimator:
             apply_d = 0.10 if filtered else 0.60
             obs_t = max(4.0, min(20.0, 3.0 / max(0.01, expected_drop_prob)))
             obs_d = 0.25 if filtered else 1.80
+            if isinstance(p, PacketMirror):
+                # The switches mirror at the same time, so only the overhead grows with their number.
+                apply_d *= len(p.nodes)
+                obs_d *= len(p.nodes)
             return ImpactBreakdown(apply_t, apply_d * mult, obs_t, obs_d * mult)
 
         if isinstance(p, SubtleWeightShift):
@@ -354,7 +359,7 @@ class MultiOutcomeEfficacyEstimator:
 
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if p.node in path]
+            through_m = [path for path in base_paths if observes_path(p, path)]
             if len(through_m) == 0:
                 return ("mirror", 0.0)
             up_hits = sum(
@@ -413,7 +418,7 @@ class MultiOutcomeEfficacyEstimator:
 
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if p.node in path]
+            through_m = [path for path in base_paths if observes_path(p, path)]
             hit_map = {s: 0.0 for s in suspects}
             if len(through_m) > 0:
                 inv_m = 1.0 / float(len(through_m))
@@ -519,7 +524,7 @@ class MultiOutcomeEfficacyEstimator:
 
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
-            through_m = [path for path in base_paths if p.node in path]
+            through_m = [path for path in base_paths if observes_path(p, path)]
             if len(through_m) == 0:
                 return 0.0, 0.0
             n_mir = 200

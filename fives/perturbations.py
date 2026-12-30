@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Tuple
+from typing import Tuple, Union
 
 
 class PerturbationPlane(Enum):
@@ -45,23 +45,32 @@ class ActiveProbe(Perturbation):
 
 @dataclass(frozen=True)
 class PacketMirror(Perturbation):
-    """Filtered or unfiltered packet mirroring on a component."""
+    """Filtered or unfiltered packet mirroring at one switch or at a subset of switches."""
 
-    node: int
+    nodes: Tuple[int, ...]
     filtered: bool
     flow_pair: Tuple[int, int]
 
-    def __init__(self, node: int, filtered: bool, flow_pair: Tuple[int, int]):
+    def __init__(self, nodes: Union[int, Tuple[int, ...]], filtered: bool, flow_pair: Tuple[int, int]):
+        node_set = (nodes,) if isinstance(nodes, int) else tuple(sorted(nodes))
+        assert len(node_set) > 0 and len(set(node_set)) == len(node_set), f"invalid mirror switches {nodes}"
         object.__setattr__(self, "plane", PerturbationPlane.TELEMETRY)
         object.__setattr__(self, "kind", "packet_mirror")
-        object.__setattr__(self, "key", ("packet_mirror", node, filtered, flow_pair))
-        object.__setattr__(self, "node", node)
+        # A single switch keeps its plain ID in the key.
+        object.__setattr__(self, "key", ("packet_mirror", node_set[0] if len(node_set) == 1 else node_set, filtered, flow_pair))
+        object.__setattr__(self, "nodes", node_set)
         object.__setattr__(self, "filtered", filtered)
         object.__setattr__(self, "flow_pair", flow_pair)
 
     def short_name(self) -> str:
         mode = "filt" if self.filtered else "raw"
-        return f"Mirror({self.node}, {mode})"
+        return f"Mirror({'+'.join(map(str, self.nodes))}, {mode})"
+
+    @property
+    def node(self) -> int:
+        """The switch of a single-switch mirror. Code that can handle a subset must use `nodes`."""
+        assert len(self.nodes) == 1, f"{self.short_name()} covers several switches"
+        return self.nodes[0]
 
 
 @dataclass(frozen=True)
@@ -247,10 +256,19 @@ class AclCounterPoll(Perturbation):
         return f"AclCounter({self.node}, pair={self.flow_pair})"
 
 
-def observed_prefix(p: Perturbation, path: Tuple[int, ...]) -> Tuple[int, ...]:
-    """Nodes of `path` whose losses a mirror or an ACL counter at `p.node` can see."""
-    idx = path.index(p.node)
+def observes_path(p: Perturbation, path: Tuple[int, ...]) -> bool:
+    """Whether a mirroring switch or an ACL counter of `p` lies on `path`."""
     if isinstance(p, PacketMirror):
-        return path[: idx + 1]  # egress mirror: includes the node itself
+        return any(n in path for n in p.nodes)
+    assert isinstance(p, AclCounterPoll)
+    return p.node in path
+
+
+def observed_prefix(p: Perturbation, path: Tuple[int, ...]) -> Tuple[int, ...]:
+    """Nodes of `path` whose losses a mirror or an ACL counter of `p` can see."""
+    if isinstance(p, PacketMirror):
+        # Egress mirrors include the switch itself; the last mirroring switch on the path sees the most.
+        return path[: max(path.index(n) for n in p.nodes if n in path) + 1]
+    idx = path.index(p.node)
     assert isinstance(p, AclCounterPoll)
     return path[:idx]

@@ -145,7 +145,7 @@ class TestbedSystem(NetworkSystem):
                 by_pair[pair][0] += int(sent)
                 by_pair[pair][1] += int(bad)
         recs = [
-            TelemetryRecord(pair=pair, is_probe=False, is_mirror=False, mirror_node=-1,
+            TelemetryRecord(pair=pair, is_probe=False, is_mirror=False, mirror_nodes=(),
                             packets_sent=counts[0], packets_bad=counts[1],
                             path_weights=self.paths_under_perturbation(pair, p), traced_path=())
             for pair, counts in by_pair.items()
@@ -157,7 +157,7 @@ class TestbedSystem(NetworkSystem):
             subs = self.shortest_paths(p.src_node, p.dst_node)
             traced = parse_traceroute(tr_out, self.topo.ip_owner(), self.ids, src_vrf)
             assert traced in subs, f"traceroute path {traced} is not an ECMP path {subs}"
-            recs.append(TelemetryRecord(pair=p.flow_pair, is_probe=True, is_mirror=False, mirror_node=-1,
+            recs.append(TelemetryRecord(pair=p.flow_pair, is_probe=True, is_mirror=False, mirror_nodes=(),
                                         packets_sent=sent, packets_bad=bad,
                                         path_weights=tuple((sp, 1.0 / len(subs)) for sp in subs), traced_path=traced))
         if pcap is not None:
@@ -168,7 +168,7 @@ class TestbedSystem(NetworkSystem):
             n_lost = int(self.ex.local(f"tshark -r {pcap} -Y '{flt} && tcp.analysis.lost_segment' | wc -l"))
             through = [pth for pth in self.shortest_paths(*p.flow_pair) if p.node in pth]
             ups = [pth[: pth.index(p.node) + 1] for pth in through]
-            recs.append(TelemetryRecord(pair=p.flow_pair, is_probe=False, is_mirror=True, mirror_node=p.node,
+            recs.append(TelemetryRecord(pair=p.flow_pair, is_probe=False, is_mirror=True, mirror_nodes=p.nodes,
                                         packets_sent=n_pkts, packets_bad=n_lost,
                                         path_weights=tuple((u, 1.0 / len(ups)) for u in ups), traced_path=()))
         return TelemetryWindow(perturbation=p, records=tuple(recs), fault_was_active=True)

@@ -73,6 +73,31 @@ class SevenPerturbationsTest(unittest.TestCase):
         self.assertEqual(self.split(net, AclCounterPoll(4, PAIR)), [[2, 3], [4, 5]])
         self.assertEqual(self.split(net, PacketMirror(4, True, PAIR)), [[2, 3], [4], [5]])
 
+    def test_mirror_at_several_switches(self):
+        net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
+        # Mirrors at 2 and 3 see both upstream switches; 4 and 5 stay in the other set.
+        self.assertEqual(self.split(net, PacketMirror((3, 2), True, PAIR)), [[2, 3], [4, 5]])
+        self.assertEqual(PacketMirror((3, 2), True, PAIR).key, PacketMirror((2, 3), True, PAIR).key)
+        impact = TwoPhaseImpactEstimator(net)
+        one, two = impact.estimate(PacketMirror(2, True, PAIR)), impact.estimate(PacketMirror((2, 3), True, PAIR))
+        self.assertAlmostEqual(two.apply_disruption, 2 * one.apply_disruption)
+        self.assertAlmostEqual(two.obs_disruption, 2 * one.obs_disruption)
+        self.assertEqual(two.obs_time_sec, one.obs_time_sec)
+        with self.assertRaises(AssertionError):
+            PacketMirror((2, 3), True, PAIR).node
+        banned = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL, mirror_banned_nodes=frozenset({3}))
+        self.assertFalse(SafetyFilter(banned).is_safe(PacketMirror((2, 3), True, PAIR), [PAIR]))
+
+    def test_mirror_subset_is_chosen_greedily(self):
+        def subsets(limit):
+            net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL, mirror_max_switches=limit)
+            return [p.nodes for p in net.candidate_perturbations([PAIR], set(SUSPECTS))
+                    if isinstance(p, PacketMirror) and len(p.nodes) > 1]
+        self.assertEqual(subsets(1), [])
+        # Two switches already give the best split, so a third one is not added.
+        self.assertEqual(subsets(2), [(2, 3)])
+        self.assertEqual(subsets(4), [(2, 3)])
+
     def test_disabled_by_default(self):
         kinds = {p.kind for p in toy().candidate_perturbations([PAIR], set(SUSPECTS))}
         self.assertFalse(kinds & {"switch_disable", "static_route", "ospf_weight_change", "acl_counter_poll"})

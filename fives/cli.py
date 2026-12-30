@@ -73,7 +73,7 @@ def _parse_menu(menu_spec: str) -> frozenset[str]:
     return tokens
 
 
-def _safety_for_menu(all_switches: frozenset[int], menu: frozenset[str]) -> SafetyConfig:
+def _safety_for_menu(all_switches: frozenset[int], menu: frozenset[str], mirror_max_switches: int = 1) -> SafetyConfig:
     has_drain = "drain" in menu
     has_full_drain = "full_drain" in menu
     return SafetyConfig(
@@ -84,6 +84,7 @@ def _safety_for_menu(all_switches: frozenset[int], menu: frozenset[str]) -> Safe
         enable_group_splits="split" in menu,
         enable_packet_mirror="mirror" in menu,
         mirror_filtered_nodes=all_switches if "mirror" in menu else frozenset(),
+        mirror_max_switches=mirror_max_switches,
         acl_counter_nodes=all_switches if "acl" in menu else frozenset(),
         enable_static_routes="static_route" in menu,
         enable_ospf_weights="ospf" in menu,
@@ -145,7 +146,7 @@ def cmd_localize(args: argparse.Namespace) -> int:
         net = load_campus_prod_system(path)
     else:
         net = load_edgelist_network(path, name=name)
-    net.safety = _safety_for_menu(frozenset(net.switch_nodes), menu)
+    net.safety = _safety_for_menu(frozenset(net.switch_nodes), menu, args.mirror_switches)
 
     fault = _resolve_node(net, args.fault)
     if args.pair:
@@ -223,6 +224,7 @@ def build_parser() -> argparse.ArgumentParser:
     loc.add_argument("--mode", choices=sorted(MODE_DEFAULTS), default="blackhole", help="Failure mode (default: blackhole)")
     loc.add_argument("--drop-prob", type=float, default=None, help="Override fault drop/trigger probability")
     loc.add_argument("--menu", default="standard", help="Preset (standard, all) or comma-separated tokens (probe,drain,reset,mirror,...)")
+    loc.add_argument("--mirror-switches", type=int, default=1, help="Largest number of switches one mirroring perturbation may use")
     loc.add_argument("--sequencer", choices=["fives", "netpilot", "smartop", "opt"], default="fives")
     loc.add_argument(
         "--inference",
