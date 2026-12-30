@@ -376,7 +376,9 @@ class MultiOutcomeEfficacyEstimator:
             return ("probe", round(hit_frac, 2))
 
         if isinstance(p, PacketMirror) and len(p.nodes) > 1:
-            return ("mirror",) + tuple(self.outcome_signature(one, culprit, active_pairs)[1] for one in p.singles())
+            subgraphs = self.system.mirrored_subgraphs(p.flow_pair, p.nodes)
+            inside = [i for i, subgraph in enumerate(subgraphs) if culprit in subgraph]
+            return ("mirror", float(inside[0]) if len(inside) == 1 else -1.0)
 
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             base_paths = self.system.shortest_paths(p.flow_pair[0], p.flow_pair[1])
@@ -541,11 +543,11 @@ class MultiOutcomeEfficacyEstimator:
 
     @staticmethod
     def _joint_information(probs: Dict[int, float], fails: Sequence[Dict[int, float]]) -> Tuple[float, float]:
-        """Information (bits) and separated suspect pairs when several mirrors are read separately.
+        """Information (bits) and separated suspect pairs when several subgraphs are checked at once.
 
         `outcomes` holds one row per joint outcome, with the joint probability of the outcome and each suspect.
-        The number of outcomes doubles with every mirror, so unlikely ones are merged into a single row. This
-        can only underestimate how much the mirrors reveal.
+        The number of outcomes doubles with every subgraph, so unlikely ones are merged into a single row. This
+        can only underestimate how much the checks reveal.
         """
         prior = np.array(list(probs.values()))
         outcomes = prior[None, :]
@@ -597,8 +599,16 @@ class MultiOutcomeEfficacyEstimator:
             return max(0.0, mi), pairs_w
 
         if isinstance(p, PacketMirror) and len(p.nodes) > 1:
-            fails = [self._mirror_fail_probs(one, suspects, expected_drop_prob, p_node_map) for one in p.singles()]
-            return self._joint_information(probs, [q for q in fails if q is not None])
+            fails = []
+            for subgraph in self.system.mirrored_subgraphs(p.flow_pair, p.nodes):
+                shares = self.system.crossing_shares(p.flow_pair, subgraph)
+                q_fail = {}
+                for c in suspects:
+                    p_c = p_node_map[c] if (p_node_map is not None and c in p_node_map) else expected_drop_prob
+                    crossing = sum(w for part, w in shares if c in part)
+                    q_fail[c] = 1.0 - ((1.0 - max(1.0e-4, crossing * p_c)) ** 200)
+                fails.append(q_fail)
+            return self._joint_information(probs, fails)
 
         if isinstance(p, (PacketMirror, AclCounterPoll)):
             q_fail = self._mirror_fail_probs(p, suspects, expected_drop_prob, p_node_map)

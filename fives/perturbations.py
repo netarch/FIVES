@@ -45,9 +45,11 @@ class ActiveProbe(Perturbation):
 
 @dataclass(frozen=True)
 class PacketMirror(Perturbation):
-    """Filtered or unfiltered packet mirroring at one switch or at a subset of switches.
+    """Filtered or unfiltered packet mirroring at one or more switches.
 
-    The copies from each switch are read separately, so every extra switch can split the suspects further.
+    One switch: its copies are compared with what the source sent, which reveals losses up to that switch.
+    Several switches: they enclose subgraphs of the forwarding paths (`NetworkSystem.mirrored_subgraphs`). A
+    subgraph contains the fault if fewer packets leave it than enter it.
     """
 
     nodes: Tuple[int, ...]
@@ -74,10 +76,6 @@ class PacketMirror(Perturbation):
         """The switch of a single-switch mirror."""
         assert len(self.nodes) == 1, f"{self.short_name()} covers several switches"
         return self.nodes[0]
-
-    def singles(self) -> Tuple["PacketMirror", ...]:
-        """One single-switch mirror per switch."""
-        return tuple(PacketMirror(n, self.filtered, self.flow_pair) for n in self.nodes)
 
 
 @dataclass(frozen=True)

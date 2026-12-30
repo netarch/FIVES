@@ -41,7 +41,7 @@ Result: [sw-3(3)] | perturbations=4 | cost=1.72 | time=19.5s | precision=1.00 | 
 
 Round 0 records the initial passive observation, where 8 switches on the paths from `sw-4` to `sw-8` form the suspect set. Each subsequent row shows the perturbation FIVES picked, its scalar cost combining modeled duration and disruption (with weight `lambda=0.5`), and the number of suspects left after updating the posterior, ending with `sw-3` isolated in 4 rounds.
 
-With `--max-cost C`, you set the highest cost that a single perturbation may have, and FIVES can then mirror packets at several switches in one round. Each extra switch adds overhead but splits the suspects further, so FIVES picks the switches for you within that limit:
+With `--max-cost C`, you set the highest cost that a single perturbation may have, and FIVES can then mirror packets around subgraphs of the network. If fewer packets leave a subgraph than enter it, the fault is inside. Mirroring at more switches checks more subgraphs at once but adds overhead, so FIVES picks the switches for you within that limit:
 
 ```bash
 python -m fives localize --topology Clos-K10 --fault 30 --menu mirror,drain,reset --mode silent_drop --max-cost 3

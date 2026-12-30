@@ -73,20 +73,30 @@ class SevenPerturbationsTest(unittest.TestCase):
         self.assertEqual(self.split(net, AclCounterPoll(4, PAIR)), [[2, 3], [4, 5]])
         self.assertEqual(self.split(net, PacketMirror(4, True, PAIR)), [[2, 3], [4], [5]])
 
-    def test_mirrors_at_several_switches_split_further(self):
+    def test_mirrors_enclose_subgraphs(self):
         net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
-        eff, impact = MultiOutcomeEfficacyEstimator(net), TwoPhaseImpactEstimator(net)
-        one, two = PacketMirror(4, True, PAIR), PacketMirror((4, 2), True, PAIR)
-        self.assertEqual(self.split(net, two), [[2], [3], [4], [5]])
-        prior = {c: 0.25 for c in SUSPECTS}
-        info_one, _ = eff.mutual_information_and_pairs(one, prior, [PAIR], expected_drop_prob=1.0)
-        info_two, _ = eff.mutual_information_and_pairs(two, prior, [PAIR], expected_drop_prob=1.0)
-        self.assertGreater(info_two, info_one + 0.5)
-        # More switches cost more, but take no longer.
-        a, b = impact.estimate(one), impact.estimate(two)
+        impact = TwoPhaseImpactEstimator(net)
+        # Mirrors where flows enter {4, 5} (at 2 and 3) separate it from {2, 3}.
+        self.assertEqual(self.split(net, PacketMirror((2, 3), True, PAIR)), [[2, 3], [4, 5]])
+        # Node 4 alone: flows enter from 2 and 3, and leave at 4. Node 5 is still joined to node 6 only.
+        self.assertEqual(self.split(net, PacketMirror((2, 3, 4), True, PAIR)), [[2, 3], [4], [5]])
+        self.assertEqual(self.split(net, PacketMirror((1, 2, 3, 4), True, PAIR)), [[2], [3], [4], [5]])
+        # One of two parallel switches does not enclose anything: flows can go around it.
+        self.assertEqual(net.mirrored_subgraphs(PAIR, (2,)), (frozenset(ALL),))
+        a, b = impact.estimate(PacketMirror(4, True, PAIR)), impact.estimate(PacketMirror((2, 3), True, PAIR))
         self.assertAlmostEqual(b.apply_disruption, 2 * a.apply_disruption)
         self.assertAlmostEqual(b.obs_disruption, 2 * a.obs_disruption)
         self.assertEqual(b.total_time_sec, a.total_time_sec)
+
+    def test_packets_go_missing_only_inside_the_faulty_subgraph(self):
+        net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
+        mirror = PacketMirror((2, 3, 4), True, PAIR)
+        spec = FailureSpec(faulty_node=4, affected_pairs=(PAIR,), mode=FailureMode.BLACKHOLE, drop_prob=1.0, bg_noise_prob=0.0)
+        window = net.simulate_window(spec, mirror, np.random.default_rng(0))
+        missing = {frozenset(n for part, _ in rec.path_weights for n in part): rec.packets_bad
+                   for rec in window.records if rec.is_mirror}
+        self.assertEqual({part for part, bad in missing.items() if bad > 0}, {frozenset({4})})
+        self.assertEqual(missing[frozenset({4})], 200)
 
     def test_joint_information_matches_single_mirror(self):
         net = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
@@ -103,11 +113,13 @@ class SevenPerturbationsTest(unittest.TestCase):
         impact = TwoPhaseImpactEstimator(net)
         subsets = [p for p in net.candidate_perturbations([PAIR], set(SUSPECTS))
                    if isinstance(p, PacketMirror) and len(p.nodes) > 1]
-        self.assertEqual(sorted(len(p.nodes) for p in subsets), [2, 3])
+        sizes = [len(p.nodes) for p in subsets]
+        self.assertEqual(sizes, sorted(set(sizes)))
+        self.assertGreater(len(sizes), 1)
         cost = {len(p.nodes): impact.estimate(p, expected_drop_prob=0.01).scalar_cost(0.5) for p in subsets}
-        self.assertLess(cost[2], cost[3])
-        safe = SafetyFilter(net, max_cost=cost[2], impact=impact, tradeoff_lambda=0.5).is_safe
-        self.assertEqual([len(p.nodes) for p in subsets if safe(p, [PAIR])], [2])
+        self.assertLess(cost[sizes[0]], cost[sizes[1]])
+        safe = SafetyFilter(net, max_cost=cost[sizes[0]], impact=impact, tradeoff_lambda=0.5).is_safe
+        self.assertEqual([len(p.nodes) for p in subsets if safe(p, [PAIR])], sizes[:1])
         off = toy(enable_packet_mirror=True, mirror_filtered_nodes=ALL)
         self.assertTrue(all(len(p.nodes) == 1 for p in off.candidate_perturbations([PAIR], set(SUSPECTS))
                             if isinstance(p, PacketMirror)))
